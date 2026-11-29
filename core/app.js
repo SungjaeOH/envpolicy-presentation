@@ -135,7 +135,7 @@
        ==이렇게==        → 형광펜(노란 밑줄)
        [[용어]]           → 용어 풀이(content.js 의 glossary)가 있는 말. 발표자 화면에서 누르면 발표 화면에도 풀이가 크게 뜸
        [[보이는 말|용어]] → 화면에는 '보이는 말'을 쓰고, 풀이는 glossary 의 '용어' 항목을 씀
-     휴대폰에서는 용어 표시 없이 글만 보임 */
+     휴대폰에서 누르면 그 휴대폰에만 풀이가 아래에서 올라옴(다른 사람·발표 화면에는 안 뜸) */
   const TOKEN = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]|==([^=]+)==/g;
   function marked(str) {
     str = String(str);
@@ -149,8 +149,12 @@
     if (last < str.length || !out.length) out.push(document.createTextNode(str.slice(last)));
     return out;
   }
+  let termsInert = false;   // 휴대폰 선택지 글 안에서는 용어를 눌러도 반응하지 않게(선택지를 누르려다 풀이가 뜨지 않도록)
   function termNode(label, id) {
-    if (!GLOSSARY[id] || VIEW === 'play') return document.createTextNode(label);
+    if (!GLOSSARY[id]) return document.createTextNode(label);
+    if (VIEW === 'play' && termsInert) return h('span', { class: 'term term--inert' }, label);
+    if (VIEW === 'play') return h('button', { type: 'button', class: 'term', 'data-term': id,
+      onclick: function (e) { e.preventDefault(); e.stopPropagation(); openTermSheet(id); } }, label);   // 선택지 글 안에서 눌러도 그 선택지가 골라지지 않게
     if (VIEW === 'host') return h('button', { type: 'button', class: 'term', 'data-term': id, title: '눌러서 풀이 보기',
       onclick: function (e) { e.stopPropagation(); showInfo('g:' + id); } }, label);
     return h('span', { class: 'term', 'data-term': id }, label);
@@ -1573,7 +1577,8 @@
       const mine = validPick(S.myVotes[vk], list.length) ? S.myVotes[vk] : null;
       const wrap = h('section', { class: 'pscene pscene--vote', 'data-round': round }, pHead(c),
         h('p', { class: 'pscene__round' }, second ? '2차 투표 · 최종 선택' : '1차 투표'),
-        h('p', { class: 'pscene__question' }, T(second ? sg.st.final.question : sg.st.question)));
+        h('p', { class: 'pscene__question' }, T(second ? sg.st.final.question : sg.st.question)),
+        recapBox(key, round));
       if (second) wrap.appendChild(myFirst(key));
       if (c.open !== vk) {
         wrap.appendChild(h('p', { class: 'notice' }, '투표가 마감되었습니다.'));
@@ -1619,8 +1624,8 @@
         form.appendChild(h('label', { class: 'ballot__choice' + (d.c === i ? ' is-selected' : ''), for: 'choice-' + i },
           input,
           h('span', { class: 'choice__num' }, NUM[i]),
-          h('span', { class: 'choice__line' }, '“', T(ch.line), '”'),
-          CONFIG.showPolicyOnVote ? h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null) : null));
+          inert(function () { return h('span', { class: 'choice__line' }, '“', T(ch.line), '”'); }),
+          CONFIG.showPolicyOnVote ? inert(function () { return h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null); }) : null));
       });
       const reason = h('input', { type: 'text', id: 'reason', class: 'ballot__reason', maxlength: String(CONFIG.reasonMax), value: d.r, autocomplete: 'off',
         oninput: function () { d.r = reason.value; d.touched = true; } });
@@ -1728,6 +1733,53 @@
     return form;
   }
 
+  function inert(fn) { termsInert = true; try { return fn(); } finally { termsInert = false; } }
+  /* 글 묶음에 나오는 [[용어]] 의 풀이 항목 이름(처음 나온 순서, 중복 없이) */
+  function termIds(texts) {
+    const ids = [];
+    texts.forEach(function (x) {
+      const str = x && typeof x === 'object' && 't' in x ? x.t : String(x == null ? '' : x);
+      const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g; let m;
+      while ((m = re.exec(str))) { const id = m[2] || m[1]; if (GLOSSARY[id] && ids.indexOf(id) < 0) ids.push(id); }
+    });
+    return ids;
+  }
+  /* 휴대폰 용어 풀이 창. 화면 전체를 다시 그리지 않고 위에 따로 띄움(적던 이유·고른 대사가 그대로 남게) */
+  let termSheet = null;
+  function closeTermSheet() { if (termSheet) { termSheet.remove(); termSheet = null; } }
+  function openTermSheet(id) {
+    const g = GLOSSARY[id];
+    if (!g) return;
+    closeTermSheet();
+    termSheet = h('div', { class: 'sheet', role: 'dialog', 'aria-label': plain(g.term || id), onclick: closeTermSheet },
+      h('div', { class: 'sheet__card', onclick: function (e) { e.stopPropagation(); } },
+        h('p', { class: 'sheet__kind' }, '용어 풀이'),
+        h('h3', { class: 'sheet__title' }, T(g.term || id)),
+        h('ul', { class: 'sheet__lines' }, (g.lines || []).map(function (l) { return h('li', null, T(l)); })),
+        sourceLine(g.source),
+        h('button', { type: 'button', class: 'primary sheet__close', onclick: closeTermSheet }, '닫기')));
+    document.body.appendChild(termSheet);
+  }
+  /* 휴대폰 투표 화면의 "상황 다시 보기": 상황 설명(2차는 추가 자료까지)을 펼쳐 보고, 밑줄 친 말을 누르면 풀이 */
+  function recapBox(key, round) {
+    const st = STAGE[key].st, ex = st.extra;
+    const texts = st.situation.concat([round === 2 ? st.final.question : st.question]);
+    choicesOf(key, round).forEach(function (ch) { texts.push(ch.line, ch.policy); });
+    if (round === 2) ex.rows.forEach(function (r) { texts.push(r[0], r[1]); });
+    const ids = termIds(texts);
+    const box = h('details', { class: 'recap', open: S.ui.recap === key + round },
+      h('summary', null, round === 2 ? '상황과 추가 자료 다시 보기' : '상황 다시 보기'),
+      h('ul', { class: 'recap__list' }, st.situation.map(function (t) { return h('li', null, T(t)); })),
+      round === 2 ? [
+        h('p', { class: 'recap__sub' }, ex.kind === 'hidden' ? '히든 이벤트 · ' : '', T(ex.title)),
+        h('dl', { class: 'facts recap__facts' }, ex.rows.map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
+        ex.note ? h('p', { class: 'recap__note' }, T(ex.note)) : null] : null,
+      ids.length ? h('div', { class: 'recap__terms' },
+        h('p', { class: 'recap__hint' }, '이번 투표에 나오는 말 — 누르면 뜻이 나옵니다'),
+        ids.map(function (id) { return h('button', { type: 'button', class: 'chip', 'data-term': id, onclick: function () { openTermSheet(id); } }, plain(GLOSSARY[id].term || id)); })) : null);
+    box.addEventListener('toggle', function () { S.ui.recap = box.open ? key + round : null; });
+    return box;
+  }
   function renderPlay() {
     const root = h('div', { class: 'play' });
     if (!S.me.checked) { root.appendChild(h('p', { class: 'boot' }, '불러오는 중…')); return root; }
@@ -1933,7 +1985,7 @@
     chrome.view.replaceChildren(VIEW === 'play' ? renderPlay() : renderScreen());
     if (VIEW !== 'play') { fitWall(); runTyping(); }
     const sceneNow = (S.state && S.state.scene) || '';
-    if (sceneNow !== lastScene) { lastScene = sceneNow; S.ui.cell = null; try { window.scrollTo(0, 0); } catch (e) { /* 무시 */ } }   // 장면이 바뀌면 맨 위로
+    if (sceneNow !== lastScene) { lastScene = sceneNow; S.ui.cell = null; closeTermSheet(); try { window.scrollTo(0, 0); } catch (e) { /* 무시 */ } }   // 장면이 바뀌면 맨 위로
   }
 
   /* ============================================================

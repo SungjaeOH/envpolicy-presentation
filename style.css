@@ -72,6 +72,27 @@ button.term { display: inline; padding: 0; margin: 0; border: 0; border-radius: 
 button.term:hover, button.term:focus-visible { background: #eef2fd; outline: none; }
 body.view-host .choice.is-clickable { cursor: zoom-in; }
 body.view-host .choice.is-clickable:hover { border-color: var(--accent); }
+/* 휴대폰: 상황 다시 보기 + 용어 풀이 창 */
+.recap { margin: .2em 0 .7em; border: 1px solid var(--line); border-radius: var(--radius); background: #fafbff; }
+.recap > summary { padding: .6em .8em; font-weight: 700; color: var(--accent); cursor: pointer; }
+.recap[open] > summary { border-bottom: 1px solid var(--line); }
+.recap__list { margin: .6em .8em .4em; padding-left: 1.1em; }
+.recap__list li + li { margin-top: .25em; }
+.recap__sub { margin: .6em .8em .2em; font-weight: 700; }
+.recap__facts { margin: 0 .8em; grid-template-columns: 1fr; gap: .1em; }
+.recap__facts dd { margin-bottom: .35em; }
+.recap__note { margin: .4em .8em; color: var(--muted); }
+.recap__terms { margin: .4em .8em .8em; }
+.recap__hint { margin: .3em 0 .4em; font-size: .85em; color: var(--muted); }
+.chip { margin: 0 .3em .35em 0; padding: .35em .7em; border: 1px solid #b9c6ef; border-radius: 999px; background: #eef2fd; color: var(--accent); font-size: .9em; }
+body.view-play button.term { color: var(--accent); cursor: pointer; }
+.sheet { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .45); animation: dgd-fade .15s ease-out both; }
+.sheet__card { width: 100%; max-height: 80vh; overflow: auto; padding: 1em 1.1em calc(1em + env(safe-area-inset-bottom)); background: #fff; border-radius: 14px 14px 0 0; animation: dgd-rise .2s ease-out both; }
+.sheet__kind { margin: 0; font-size: .8em; font-weight: 700; color: var(--accent); }
+.sheet__title { margin: .1em 0 .5em; font-size: 1.3em; }
+.sheet__lines { margin: 0 0 .6em; padding-left: 1.1em; line-height: 1.55; }
+.sheet__lines li + li { margin-top: .3em; }
+.sheet__close { width: 100%; margin-top: .6em; padding: .8em; }
 /* 용어 풀이·선택지 크게 보기 카드 */
 .info { position: fixed; inset: 0; z-index: 21; display: flex; align-items: center; justify-content: center; padding: 4vh 6vw; background: rgba(0, 0, 0, .5); }
 body.view-host .info { cursor: zoom-out; }
