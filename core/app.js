@@ -330,11 +330,12 @@
      ============================================================ */
   function sceneOf(id) { return SCENE_BY_ID[id] || SCENES[0]; }
 
+  const R2_REASONS = 4;   // 2차 결과 장면에서 '투표한 이유' 창이 나오는 단계 (1~3단계는 반응 대사)
   function stepsOf(sc) {
     if (sc.type === 'situation') return 1 + STAGE[sc.key].st.dialogue.length;
     if (sc.type === 'cast') return CONTENT.characters.length + 1;    // 한 명씩 → 네 명 정리
     if (sc.type === 'unlock') return 3;                         // 점수와 세 루트 개요 → 루트 해금 → 실제 역사
-    if (sc.type === 'result2') return 2;                        // 표 수·점수·호감도 → 투표한 이유
+    if (sc.type === 'result2') return R2_REASONS + 1;          // 표 수·점수·호감도 → '나'의 대사 → 두 인물의 반응 → 투표한 이유
     if (sc.type === 'compare') return 2;                        // 우리 반과 실제 역사의 루트 → 실제 역사를 세 기준으로
     if (sc.type === 'cutscene') {
       const r = endingRouteFor(sc.caseId);
@@ -522,7 +523,7 @@
   function setPeek(route) { return setState({ peek: route || null, step: 0 }); }
   function toggleFeed() { return setState({ feed: !cur().feed }); }
   /* 결과 장면의 이유 창을 다음 장으로 (마지막 장 다음은 첫 장) */
-  function reasonWindowShown(c) { return c.sc.type === 'result1' || (c.sc.type === 'result2' && c.step >= 1); }
+  function reasonWindowShown(c) { return c.sc.type === 'result1' || (c.sc.type === 'result2' && c.step >= R2_REASONS); }
   /* 타자 효과: 대사가 한 글자씩 나옴. 발표자가 → 를 누르면 먼저 그 줄을 다 보여 주고(발표 화면도 같이), 한 번 더 누르면 다음 대사.
      자동 검사(브라우저 자동화)에서는 주소에 typing=1 이 있을 때만 켬 */
   const TYPE_ON = (CONFIG.typeSpeed | 0) > 0 && (!navigator.webdriver || Q.has('typing'));
@@ -761,6 +762,7 @@
   /* 4인의 현재 호감도. delta 를 주면 이번 변화량도 같이 표시 */
   /* 화면에 보일 인물 정보. 현장지기는 사례·Stage마다 다른 사람(이름 = 그 Stage의 fieldAs 또는 사례의 fieldRole, 작은 글씨로 '현장지기') */
   function who(id, caseId, key) {
+    if (id === 'me') return { id: 'me', emoji: '🙋', name: '나', tag: '우리 반', image: null };   // 주인공 = 반 전체. 무대에는 서지 않고 이름표만 나옴
     const ch = CHAR[id];
     if (!ch) return null;
     if (id !== 'field' || !caseId) return { id: id, emoji: ch.emoji, name: ch.name, tag: null, image: ch.image };
@@ -768,7 +770,7 @@
     return { id: id, emoji: cs.fieldEmoji || ch.emoji, name: plain((sg && sg.st.fieldAs) || cs.fieldRole) || ch.name, tag: ch.name, image: cs.fieldImage || ch.image };
   }
   function whoName(w) { return [w.name, w.tag ? h('small', { class: 'who__tag' }, ' ' + w.tag) : null]; }
-  function castBar(caseId, sums, delta) {
+  function castBar(caseId, sums, delta, why) {
     return h('ul', { class: 'cast' }, CONTENT.characters.map(function (ch) {
       const w = who(ch.id, caseId);
       return h('li', { class: 'cast__char', 'data-char': ch.id },
@@ -778,8 +780,26 @@
         meter(sums[ch.id] || 0),
         delta ? h('span', { class: 'cast__delta ' + signClass(delta[ch.id]) }, '이번 Stage ' + fmtSigned(delta[ch.id])) : null,
         delta ? h('span', { class: 'cast__pop ' + signClass(delta[ch.id]), 'aria-hidden': 'true' },
-          (delta[ch.id] > 0 ? '❤️ ' : delta[ch.id] < 0 ? '💔 ' : '💬 ') + fmtSigned(delta[ch.id])) : null);
+          (delta[ch.id] > 0 ? '❤️ ' : delta[ch.id] < 0 ? '💔 ' : '💬 ') + fmtSigned(delta[ch.id])) : null,
+        why && why[ch.id] && plain(why[ch.id].text) ? h('span', { class: 'cast__why' }, T(why[ch.id].text), h('small', { class: 'cast__why-who' }, ' (' + why[ch.id].g + '점 ' + why[ch.id].n + '명)')) : null);
     }));
+  }
+  /* 2차 결과 화면의 호감도 이유. 인물마다 반 평균이 움직인 방향(오름/내림)과 같은 쪽으로 가장 크게 끈 점수 묶음의 이유를 씀.
+     예) 해솔 -0.2 → 해솔을 내린 0점(배제) 묶음의 이유 + "0점 9명". 평균이 0이면 이유를 안 씀 */
+  function classWhy(key, delta) {
+    const sg = STAGE[key], sum = stageSummary(key), w = {};
+    CONTENT.characters.forEach(function (ch) {
+      const d = delta ? delta[ch.id] || 0 : 0;
+      if (!d) return;
+      let best = null, bestPull = 0;
+      [0, 1, 2].forEach(function (g) {
+        const v = affinityOf(key, g)[ch.id] || 0, n = sum.byScore[g] || 0;
+        const pull = v * n;
+        if (n && (d > 0 ? pull > bestPull : pull < bestPull)) { bestPull = pull; best = g; }
+      });
+      if (best != null) w[ch.id] = { g: best, n: sum.byScore[best], text: whyOf(sg.c.id, best, ch.id) };
+    });
+    return w;
   }
   /* 대화창. step 번째 줄까지 보여 줌. 지나간 줄은 is-past (디자인에서 숨겨도 됨) */
   /* 근거 표시: 화면 구석에 작게. 팀 문서 탭 번호와 원문 쪽수 */
@@ -843,9 +863,41 @@
       box.appendChild(h('p', { class: 'dialogue__line ' + (i === step ? 'is-current' : 'is-past') + (w ? '' : ' dialogue__line--system'), 'data-char': ln.who },
         w ? h('span', { class: 'dialogue__who' }, w.emoji + ' ' + w.name, w.tag ? ' · ' + w.tag : '',
           plain(ln.mood) ? h('em', { class: 'dialogue__mood' }, ' (', T(ln.mood), ')') : null) : null,
-        h('span', { class: 'dialogue__text' }, T(ln.text))));
+        h('span', { class: 'dialogue__text' }, T(ln.text)),
+        ln.why ? whyBadge(ln.why.v, ln.why.text, 'dialogue__why') : null));
     });
     return box;
+  }
+  /* 호감도가 왜 움직였는지 한 줄 */
+  function whyBadge(v, text, cls) {
+    if (!plain(text)) return null;
+    return h('span', { class: cls + ' ' + signClass(v) }, (v > 0 ? '❤️ 호감도 ' + fmtSigned(v) : v < 0 ? '💔 호감도 ' + fmtSigned(v) : '💬 호감도 그대로') + ' · ', T(text));
+  }
+  /* 사례의 affinityWhy 에서 점수(0·1·2)별 인물의 이유 */
+  function whyOf(caseId, score, charId) {
+    const w = CASE[caseId].affinityWhy;
+    return w && w[score] ? w[score][charId] : null;
+  }
+  /* 2차 결과에서 반을 대표하는 결과: 2차에서 더 많이 고른 쪽, 그 안에서 더 많은 점수.
+     반반이면 null */
+  function classOutcome(key) {
+    const st = STAGE[key].st, sum = stageSummary(key);
+    const n = st.final.choices.map(function (ch, i) { return sum.n2[i] || 0; });
+    if (!sum.voters2 || n[0] === n[1]) return null;
+    const fin = n[1] > n[0] ? 1 : 0, ch = st.final.choices[fin];
+    const g = !ch.accept ? 0 : (sum.byScore[2] > sum.byScore[1] ? 2 : 1);
+    return { fin: fin, choice: ch, votes: n[fin], g: g, people: sum.byScore[g] };
+  }
+  /* 반응 대사: '나'(반이 고른 대사) → content 의 react[점수] 두 줄. 각 줄에 그 인물의 호감도 이유 */
+  function reactionLines(key) {
+    const sg = STAGE[key], out = classOutcome(key);
+    if (!out) return [{ who: 'system', text: '우리 반의 2차 선택이 반반으로 갈렸습니다. 두 사람에게 왜 그렇게 골랐는지 물어봅시다.' }];
+    const aff = affinityOf(key, out.g);
+    const lines = [{ who: 'me', text: out.choice.line }];
+    ((sg.st.react || {})[out.g] || []).forEach(function (r) {
+      lines.push({ who: r.who, mood: r.mood, text: r.text, why: { v: aff[r.who] || 0, text: whyOf(sg.c.id, out.g, r.who) } });
+    });
+    return lines;
   }
   function choiceList(list) {
     return h('ol', { class: 'choices', 'data-count': list.length }, list.map(function (ch, i) {
@@ -1170,11 +1222,19 @@
     result2: function (c) {
       const sg = STAGE[c.sc.key];
       const sum = stageSummary(c.sc.key);
+      if (c.step >= 1 && c.step < R2_REASONS) {                     // 반응 대사 (미연시 화면)
+        const out = classOutcome(c.sc.key);
+        return h('section', { class: 'scene scene--result2 scene--react scene--vn vn', 'data-round': 2 },
+          sceneHead(c, '우리 반의 선택'),
+          out ? h('p', { class: 'vn__narration' }, '2차에서 가장 많이 고른 대사: ', NUM[out.fin] + ' ' + out.choice.tag + ' ' + out.votes + '명 · ',
+            '그 가운데 ' + out.g + '점(' + SCORE_WHY[out.g] + ') ' + out.people + '명') : null,
+          vnStage(reactionLines(c.sc.key), c.step - 1, c.sc.caseId, c.sc.key));
+      }
       return h('section', { class: 'scene scene--result scene--result2', 'data-round': 2 },
-        sceneHead(c, c.step >= 1 ? '2차 투표 결과 · 왜 그렇게 골랐나요' : '2차 투표 결과'),
+        sceneHead(c, c.step >= R2_REASONS ? '2차 투표 결과 · 왜 그렇게 골랐나요' : '2차 투표 결과'),
         h('p', { class: 'scene__question' }, T(sg.st.final.question)),
         tallyList(sg.st.final.choices, sum.n2, sum.voters2, c.sc.vkey),
-        c.step >= 1 ? reasonWindow(c.sc.vkey, { list: sg.st.final.choices, page: c.rp }) : null,
+        c.step >= R2_REASONS ? reasonWindow(c.sc.vkey, { list: sg.st.final.choices, page: c.rp }) : null,
         c.step >= 1 ? null : h('div', { class: 'result__detail' },
           shiftTable(sg.st, sum, c.sc.key),
           h('div', { class: 'result__points' },
@@ -1182,7 +1242,7 @@
             h('p', { class: 'result__score' }, '이번 Stage 반 점수 ', h('strong', null, sum.total + '점'),
               ' / 만점 ' + sum.max + '점 (' + sum.voters + '명 × ' + MAX_SCORE + '점)'))),
         c.step >= 1 ? null : shiftNames(c.sc.key, sg.st),
-        c.step >= 1 ? null : castBar(c.sc.caseId, classAffinity(c.sc.caseId, c.idx), sum.aff));
+        c.step >= 1 ? null : castBar(c.sc.caseId, classAffinity(c.sc.caseId, c.idx), sum.aff, classWhy(c.sc.key, sum.aff)));
     },
     extra: function (c) {
       const ex = STAGE[c.sc.key].st.extra;
@@ -1539,11 +1599,12 @@
       h('p', null, h('span', { class: 'choice__num' }, NUM[mine.c]), ' “', T(st.choices[mine.c].line), '”'),
       mine.r ? h('p', { class: 'my-first__reason' }, '내 이유: ', mine.r) : null);
   }
-  function affinityList(aff, label) {
+  function affinityList(aff, label, why) {
     return h('div', { class: 'my-affinity' },
       h('p', { class: 'my-affinity__label' }, label),
-      h('ul', { class: 'my-affinity__list' }, CONTENT.characters.map(function (ch) {
-        return h('li', { class: signClass(aff[ch.id]), 'data-char': ch.id }, ch.emoji + ' ' + ch.name + ' ' + fmtSigned(aff[ch.id]));
+      h('ul', { class: 'my-affinity__list' + (why ? ' has-why' : '') }, CONTENT.characters.map(function (ch) {
+        return h('li', { class: signClass(aff[ch.id]), 'data-char': ch.id }, ch.emoji + ' ' + ch.name + ' ' + fmtSigned(aff[ch.id]),
+          why && plain(why[ch.id]) ? h('small', { class: 'my-affinity__why' }, ' — ', T(why[ch.id])) : null);
       })));
   }
   function classRouteLine(cs) {
@@ -1664,7 +1725,9 @@
       } else {
         append(wrap, myChoice(key, 2));
         wrap.appendChild(h('p', { class: 'my-score' }, '이번 Stage 내 점수: ', h('strong', null, sc + '점'), ' (' + SCORE_WHY[sc] + ')'));
-        wrap.appendChild(affinityList(affinityOf(key, sc), '내 선택에 대한 반응'));
+        const myWhy = {};
+        CONTENT.characters.forEach(function (ch) { myWhy[ch.id] = whyOf(sg.c.id, sc, ch.id); });
+        wrap.appendChild(affinityList(affinityOf(key, sc), '내 선택에 대한 반응', myWhy));
       }
       if (res && res.voters != null) {
         wrap.appendChild(h('p', { class: 'class-result' }, '우리 반 2차: ' +
@@ -1896,6 +1959,7 @@
     if (sg) {
       if (t === 'situation') n = c.step >= 1 ? (sn.dialogue || sn.situation) : sn.situation;
       else if (t === 'vote') n = c.sc.round === 2 ? sn.vote2 : sn.vote1;
+      else if (t === 'result2' && c.step >= 1 && c.step < R2_REASONS) n = CONTENT.notes && CONTENT.notes.react;
       else n = sn[t];
     } else if (cs && t === 'caseIntro') n = cs.notes && cs.notes.intro;
     else if (cs && t === 'unlock') n = cs.notes && cs.notes.unlock;

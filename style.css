@@ -149,6 +149,16 @@ body.view-host .stage { padding-bottom: 10em; }
 .cast__name { font-weight: 700; }
 .cast__role { display: block; font-size: .8em; color: var(--muted); }
 .cast__delta { display: block; font-weight: 700; }
+/* 호감도 이유 한 줄 */
+.cast__why { display: block; margin-top: .1em; font-size: .72em; line-height: 1.3; color: var(--muted); }
+.cast__why-who { font-size: .9em; white-space: nowrap; }
+.dialogue__why { display: block; margin-top: .45em; font-size: .72em; font-weight: 700; }
+.dialogue__why.is-up { color: var(--up); }
+.dialogue__why.is-down { color: var(--down); }
+.dialogue__why.is-flat { color: var(--muted); }
+.my-affinity__why { color: var(--muted); }
+.my-affinity__list.has-why li { display: block; }
+.vn__box[data-char="me"] .vn__name { color: var(--accent); }
 .cast-intro__line { margin: 0; }
 .cast-intro__criterion { font-size: .85em; color: var(--muted); margin: .2em 0; }
 .meter { display: flex; align-items: center; gap: .4em; font-size: .85em; }
@@ -198,6 +208,12 @@ body.view-host .stage { padding-bottom: 10em; }
 .feed__pick { margin-right: .5em; padding: 0 .4em; border: 1px solid var(--line); border-radius: 999px; font-size: .9em; white-space: nowrap; }
 .result__detail { display: flex; flex-wrap: wrap; gap: .6em 2.5em; align-items: center; margin-top: .7em; }
 .scene--result2 .cast { margin-top: .6em; }
+/* 2차 결과 첫 단계는 호감도 이유까지 한 화면에 들어가게 조금 촘촘히 */
+.scene--result2 .tally__row { padding: .45em .8em; }
+.scene--result2 .cast__char { padding: .4em .7em; }
+.scene--result2 .cast { margin-top: .4em; }
+.scene--result2 .result__detail { margin-top: .3em; }
+.scene--result2 .cast__role { display: inline; margin-left: .4em; }
 .result__detail .shift, .result__detail .result__score, .result__detail .result__breakdown { margin-top: 0; }
 .ballot__reason-note { margin: 0; color: var(--muted); font-size: .85em; }
 body.view-host .feed__item { cursor: pointer; }
@@ -396,6 +412,10 @@ body.view-host .stage { padding-bottom: 13em; }
 .route-clear { margin: .3em 0 0; font-size: 1.7em; font-weight: 800; letter-spacing: .08em; text-align: center; line-height: 1.2; }
 .scene--unlock .route-banner { margin: .4em 0 .6em; padding: .6em 1em; }
 .scene--unlock .route-banner p, .scene--unlock .route-banner h2 { margin-bottom: .3em; }
+.scene--unlock .timeline--after { gap: .15em 1em; margin-bottom: .4em; }
+.scene--unlock .routes--brief .routes__item { padding: .35em .8em; }
+.scene--unlock .actual-history h3 { margin-top: .5em; }
+.scene--unlock .actual-history p { margin-bottom: .45em; }
 .routes--brief { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6em; }
 .routes--brief .routes__item { padding: .5em .8em; border: 2px solid var(--line); border-radius: 10px; }
 .routes--brief .routes__item.is-open { border-color: var(--fg); }
@@ -482,7 +502,17 @@ body.view-host .reason-zoom { bottom: 0; cursor: zoom-out; }
 .reason-wall.is-fresh { animation: dgd-fade .25s ease-out both; }
 .reason-wall.is-fresh .wall-note { animation: dgd-note .35s var(--delay, 0ms) ease-out both; }
 .reason-zoom.is-fresh .reason-zoom__card { animation: dgd-pop .3s ease-out both; }
+/* 인물 움직임: 가만히 있을 때는 숨 쉬듯 천천히, 대사가 타자로 나오는 동안 말하는 인물은 들썩임 */
+@keyframes dgd-breathe { from { transform: translateY(0) scale(1); } to { transform: translateY(-.18em) scale(1.015); } }
+@keyframes dgd-talk { from { transform: translateY(0); } to { transform: translateY(-.35em); } }
+.vn .speakers__char { animation: dgd-breathe 3.4s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.vn .speakers__char:nth-child(2) { animation-delay: -.9s; animation-duration: 3.8s; }
+.vn .speakers__char:nth-child(3) { animation-delay: -1.7s; animation-duration: 3.1s; }
+.vn .speakers__char:nth-child(4) { animation-delay: -2.4s; animation-duration: 3.6s; }
+.vn .speakers__char.is-speaking { animation-duration: 2.2s; }
+.vn:has(.dialogue__text.is-typing) .speakers__char.is-speaking { animation: dgd-talk .28s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) {
   .stage[data-enter] *, .stage[data-enter] *::before, .reason-zoom, .reason-zoom__card, .reason-wall, .wall-note, .vn__next, .lobby__press { animation: none !important; }
   .stage[data-enter] > .title-card { display: none; }
+  .vn .speakers__char, .sheet, .sheet__card, .info, .info__card { animation: none !important; }
 }
