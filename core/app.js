@@ -335,6 +335,7 @@
     if (sc.type === 'situation') return 1 + STAGE[sc.key].st.dialogue.length;
     if (sc.type === 'cast') return CONTENT.characters.length + 1;    // 한 명씩 → 네 명 정리
     if (sc.type === 'unlock') return 3;                         // 점수와 세 루트 개요 → 루트 해금 → 실제 역사
+    if (sc.type === 'extra') { const st = STAGE[sc.key].st; return 1 + (st.extra2 ? 1 : 0) + (st.extraTalk || []).length; }   // 자료 1장 → 자료 2장 → 인물들의 대화
     if (sc.type === 'result2') return R2_REASONS + 1;          // 표 수·점수·호감도 → '나'의 대사 → 두 인물의 반응 → 투표한 이유
     if (sc.type === 'compare') return 2;                        // 우리 반과 실제 역사의 루트 → 실제 역사를 세 기준으로
     if (sc.type === 'cutscene') {
@@ -884,7 +885,11 @@
   function classOutcome(key) {
     const st = STAGE[key].st, sum = stageSummary(key);
     const n = st.final.choices.map(function (ch, i) { return sum.n2[i] || 0; });
-    if (!sum.voters2 || n[0] === n[1]) return null;
+    if (!sum.voters2) return null;
+    if (n[0] === n[1]) {                                         // 반반: 대사 대신 안내, 반응은 가장 많이 나온 점수 묶음 기준
+      const g = [0, 1, 2].reduce(function (a, b) { return (sum.byScore[b] || 0) > (sum.byScore[a] || 0) ? b : a; }, 0);
+      return { tie: true, fin: null, choice: null, votes: n[0], g: g, people: sum.byScore[g] };
+    }
     const fin = n[1] > n[0] ? 1 : 0, ch = st.final.choices[fin];
     const g = !ch.accept ? 0 : (sum.byScore[2] > sum.byScore[1] ? 2 : 1);
     return { fin: fin, choice: ch, votes: n[fin], g: g, people: sum.byScore[g] };
@@ -892,9 +897,9 @@
   /* 반응 대사: '나'(반이 고른 대사) → content 의 react[점수] 두 줄. 각 줄에 그 인물의 호감도 이유 */
   function reactionLines(key) {
     const sg = STAGE[key], out = classOutcome(key);
-    if (!out) return [{ who: 'system', text: '우리 반의 2차 선택이 반반으로 갈렸습니다. 두 사람에게 왜 그렇게 골랐는지 물어봅시다.' }];
+    if (!out) return [{ who: 'system', text: '아직 2차 투표 결과가 없습니다.' }];
     const aff = affinityOf(key, out.g);
-    const lines = [{ who: 'me', text: out.choice.line }];
+    const lines = [out.tie ? { who: 'system', text: '우리 반의 2차 선택은 반반으로 갈렸습니다.' } : { who: 'me', text: out.choice.line }];
     ((sg.st.react || {})[out.g] || []).forEach(function (r) {
       lines.push({ who: r.who, mood: r.mood, text: r.text, why: { v: aff[r.who] || 0, text: whyOf(sg.c.id, out.g, r.who) } });
     });
@@ -1227,8 +1232,9 @@
         const out = classOutcome(c.sc.key);
         return h('section', { class: 'scene scene--result2 scene--react scene--vn vn', 'data-round': 2 },
           sceneHead(c, '우리 반의 선택'),
-          out ? h('p', { class: 'vn__narration' }, '2차에서 가장 많이 고른 대사: ', NUM[out.fin] + ' ' + out.choice.tag + ' ' + out.votes + '명 · ',
+          out && !out.tie ? h('p', { class: 'vn__narration' }, '2차에서 가장 많이 고른 대사: ', NUM[out.fin] + ' ' + out.choice.tag + ' ' + out.votes + '명 · ',
             '그 가운데 ' + out.g + '점(' + SCORE_WHY[out.g] + ') ' + out.people + '명') : null,
+          out && out.tie ? h('p', { class: 'vn__narration' }, '2차 선택이 ' + out.votes + '명씩 같았습니다 · 가장 많이 나온 결과: ' + out.g + '점(' + SCORE_WHY[out.g] + ') ' + out.people + '명') : null,
           vnStage(reactionLines(c.sc.key), c.step - 1, c.sc.caseId, c.sc.key));
       }
       return h('section', { class: 'scene scene--result scene--result2', 'data-round': 2 },
@@ -1246,13 +1252,20 @@
         c.step >= 1 ? null : castBar(c.sc.caseId, classAffinity(c.sc.caseId, c.idx), sum.aff, classWhy(c.sc.key, sum.aff)));
     },
     extra: function (c) {
-      const ex = STAGE[c.sc.key].st.extra;
-      return h('section', { class: 'scene scene--extra', 'data-kind': ex.kind },
+      const st = STAGE[c.sc.key].st, pages = st.extra2 ? 2 : 1;
+      if (c.step >= pages) {                                     // 자료를 본 인물들의 대화 (미연시 화면)
+        return h('section', { class: 'scene scene--extra scene--vn vn', 'data-kind': 'talk' },
+          sceneHead(c, '자료를 본 뒤'),
+          vnStage(st.extraTalk || [], c.step - pages, c.sc.caseId, c.sc.key));
+      }
+      const ex = c.step === 1 ? st.extra2 : st.extra;
+      const n = pages > 1 ? ' (' + (c.step + 1) + '/' + pages + ')' : '';
+      return h('section', { class: 'scene scene--extra', 'data-kind': c.step === 1 ? 'data' : ex.kind, 'data-page': c.step + 1 },
         sceneHead(c),
-        h('p', { class: 'pinned-q' }, h('span', { class: 'pinned-q__label' }, '이번 질문'), T(STAGE[c.sc.key].st.question)),
+        h('p', { class: 'pinned-q' }, h('span', { class: 'pinned-q__label' }, '이번 질문'), T(st.question)),
         ex.kind === 'hidden'
           ? h('p', { class: 'hidden-banner' }, '💌 HIDDEN EVENT UNLOCKED : ', T(ex.title))
-          : h('p', { class: 'item-banner extra__title' }, '📂 자료 획득 : ', T(ex.title)),
+          : h('p', { class: 'item-banner extra__title' }, '📂 자료 획득' + n + ' : ', T(ex.title)),
         ex.lead ? h('p', { class: 'extra__lead' }, T(ex.lead)) : null,
         h('dl', { class: 'facts' }, ex.rows.map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
         ex.note ? h('p', { class: 'extra__note' }, T(ex.note)) : null,
@@ -1486,6 +1499,7 @@
     }
     if (t === 'unlock' && c.step === 1) return SFX.play('fanfare');
     if (t === 'conclusion' && c.step === c.steps - 1) return SFX.play('end');
+    if (t === 'extra') { if (c.step === 1 && STAGE[c.sc.key].st.extra2) SFX.play('item'); return; }   // 자료 2장: 획득 소리, 대화는 글자 소리로
     if (t === 'situation' || t === 'cutscene') return;              // 대사는 글자 소리로
     SFX.play('page');
   }
@@ -1893,7 +1907,7 @@
     const st = STAGE[key].st, ex = st.extra;
     const texts = st.situation.concat([round === 2 ? st.final.question : st.question]);
     choicesOf(key, round).forEach(function (ch) { texts.push(ch.line, ch.policy); });
-    if (round === 2) ex.rows.forEach(function (r) { texts.push(r[0], r[1]); });
+    if (round === 2) ex.rows.concat(st.extra2 ? st.extra2.rows : []).forEach(function (r) { texts.push(r[0], r[1]); });
     const ids = termIds(texts);
     const box = h('details', { class: 'recap', open: S.ui.recap === key + round },
       h('summary', null, round === 2 ? '상황과 추가 자료 다시 보기' : '상황 다시 보기'),
@@ -1901,7 +1915,10 @@
       round === 2 ? [
         h('p', { class: 'recap__sub' }, ex.kind === 'hidden' ? '히든 이벤트 · ' : '', T(ex.title)),
         h('dl', { class: 'facts recap__facts' }, ex.rows.map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
-        ex.note ? h('p', { class: 'recap__note' }, T(ex.note)) : null] : null,
+        ex.note ? h('p', { class: 'recap__note' }, T(ex.note)) : null,
+        st.extra2 ? [h('p', { class: 'recap__sub' }, T(st.extra2.title)),
+          h('dl', { class: 'facts recap__facts' }, st.extra2.rows.map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
+          st.extra2.note ? h('p', { class: 'recap__note' }, T(st.extra2.note)) : null] : null] : null,
       ids.length ? h('div', { class: 'recap__terms' },
         h('p', { class: 'recap__hint' }, '이번 투표에 나오는 말 — 누르면 뜻이 나옵니다'),
         ids.map(function (id) { return h('button', { type: 'button', class: 'chip', 'data-term': id, onclick: function () { openTermSheet(id); } }, plain(GLOSSARY[id].term || id)); })) : null);
@@ -2042,6 +2059,7 @@
       if (t === 'situation') n = c.step >= 1 ? (sn.dialogue || sn.situation) : sn.situation;
       else if (t === 'vote') n = c.sc.round === 2 ? sn.vote2 : sn.vote1;
       else if (t === 'result2' && c.step >= 1 && c.step < R2_REASONS) n = CONTENT.notes && CONTENT.notes.react;
+      else if (t === 'extra' && c.step >= (sg.st.extra2 ? 2 : 1)) n = CONTENT.notes && CONTENT.notes.extraTalk;
       else n = sn[t];
     } else if (cs && t === 'caseIntro') n = cs.notes && cs.notes.intro;
     else if (cs && t === 'unlock') n = cs.notes && cs.notes.unlock;

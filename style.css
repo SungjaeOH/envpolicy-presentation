@@ -578,3 +578,7 @@ body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; 
 @media (prefers-reduced-motion: reduce) {
   body.view-screen, body.view-host { transition: none; }
 }
+
+/* 추가 자료 2장으로 넘어갈 때도 자료 획득 연출 */
+.stage[data-enter="step"] .scene--extra[data-page="2"] .item-banner { animation: dgd-pop .6s .1s ease-out both; }
+.stage[data-enter="step"] .scene--extra[data-page="2"] .facts > * { animation: dgd-fade .5s .45s ease-out both; }
