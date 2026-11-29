@@ -352,7 +352,7 @@
     return { idx: sc.index, sc: sc, step: step, steps: steps, open: st.open || null, peek: st.peek || null, feed: st.feed !== false, rp: st.rp | 0,
       zoom: st.zoom && st.zoom.k && st.zoom.p ? { k: String(st.zoom.k), p: String(st.zoom.p) } : null,
       wall: st.wall ? String(st.wall) : null, typed: st.typed ? String(st.typed) : null,
-      info: typeof st.info === 'string' ? st.info : null };
+      info: typeof st.info === 'string' ? st.info : null, snd: st.snd !== false };
   }
 
   /* ============================================================
@@ -552,6 +552,7 @@
         el.replaceChildren.apply(el, orig); el.classList.remove('is-typing');
         return;
       }
+      if (n !== shown.textContent.length && n % 2 === 0 && /\S/.test(full.charAt(n - 1) || '')) SFX.play('blip');   // 두 글자마다 글자 소리
       shown.textContent = full.slice(0, n); rest.textContent = full.slice(n);
       typing.raf = requestAnimationFrame(tick);
     };
@@ -1251,7 +1252,7 @@
         h('p', { class: 'pinned-q' }, h('span', { class: 'pinned-q__label' }, '이번 질문'), T(STAGE[c.sc.key].st.question)),
         ex.kind === 'hidden'
           ? h('p', { class: 'hidden-banner' }, '💌 HIDDEN EVENT UNLOCKED : ', T(ex.title))
-          : h('h3', { class: 'extra__title' }, T(ex.title)),
+          : h('p', { class: 'item-banner extra__title' }, '📂 자료 획득 : ', T(ex.title)),
         ex.lead ? h('p', { class: 'extra__lead' }, T(ex.lead)) : null,
         h('dl', { class: 'facts' }, ex.rows.map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
         ex.note ? h('p', { class: 'extra__note' }, T(ex.note)) : null,
@@ -1427,6 +1428,67 @@
     return el;
   }
 
+  /* ============================================================
+     효과음. 파일 없이 브라우저에서 직접 만든 짧은 소리라 저작권 문제가 없음.
+     발표 화면(view=screen)에서만 나고, 발표자 화면의 "효과음" 단추로 켜고 끔(config.js 의 sound: false 면 아예 안 씀)
+     ============================================================ */
+  const SFX = (function () {
+    let ctx = null;
+    function unlock() {
+      try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state !== 'running') ctx.resume(); } catch (e) { ctx = null; }
+    }
+    function ready() { return !!ctx && ctx.state === 'running'; }
+    function tone(freq, at, dur, type, vol, slideTo) {
+      const t0 = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.06, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+    }
+    const SOUNDS = {
+      blip: function () { tone(820 + Math.random() * 140, 0, 0.035, 'square', 0.015); },              // 대사 글자
+      page: function () { tone(540, 0, 0.07, 'triangle', 0.04); },                                     // 다음 단계
+      pop: function () { tone(700, 0, 0.09, 'triangle', 0.05, 1050); },                                // 카드 열기
+      open: function () { tone(660, 0, 0.12, 'triangle', 0.06); tone(990, 0.1, 0.2, 'triangle', 0.06); },   // 투표 열림
+      tally: function () { for (let i = 0; i < 6; i++) tone(300 + i * 60, i * 0.07, 0.06, 'square', 0.025); tone(784, 0.45, 0.3, 'triangle', 0.06); },
+      item: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.08, 0.16, 'square', 0.03); }); },   // 자료 획득
+      hidden: function () { tone(110, 0, 0.9, 'sine', 0.1, 55); [1319, 1568, 1976].forEach(function (f, i) { tone(f, 1.05 + i * 0.09, 0.26, 'triangle', 0.035); }); },
+      up: function () { tone(784, 0, 0.12, 'sine', 0.06); tone(1175, 0.1, 0.26, 'sine', 0.06); },
+      down: function () { tone(392, 0, 0.4, 'sine', 0.06, 262); },
+      title: function () { tone(196, 0, 1.2, 'sine', 0.07, 392); tone(294, 0.2, 1.0, 'sine', 0.045, 587); },
+      fanfare: function () { [523, 659, 784].forEach(function (f, i) { tone(f, i * 0.12, 0.14, 'square', 0.04); }); tone(1047, 0.36, 0.6, 'square', 0.04); tone(784, 0.36, 0.6, 'triangle', 0.035); },
+      end: function () { [392, 523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.18, 0.5, 'triangle', 0.045); }); },
+    };
+    function play(name, delay) {
+      if (VIEW !== 'screen' || CONFIG.sound === false || !cur().snd || !ready() || !SOUNDS[name]) return;
+      const run = function () { try { SOUNDS[name](); } catch (e) { /* 소리가 안 나도 진행에는 지장 없음 */ } };
+      if (delay) setTimeout(run, delay); else run();
+    }
+    return { unlock: unlock, ready: ready, play: play };
+  })();
+  /* 장면·단계가 막 바뀌었을 때 나는 소리 */
+  function sceneSound(c, kind) {
+    const t = c.sc.type;
+    if (kind === 'scene') {
+      if (t === 'caseIntro') return SFX.play('title');
+      if (t === 'vote') return SFX.play('open');
+      if (t === 'result1' || t === 'unlock') return SFX.play('tally');
+      if (t === 'result2') {
+        SFX.play('tally');
+        const d = stageSummary(c.sc.key).aff, tot = Object.keys(d).reduce(function (a, k) { return a + (d[k] || 0); }, 0);
+        return SFX.play(tot >= 0 ? 'up' : 'down', 1000);           // 호감도 하트가 뜰 때
+      }
+      if (t === 'extra') return SFX.play(STAGE[c.sc.key].st.extra.kind === 'hidden' ? 'hidden' : 'item');
+      return SFX.play('page');
+    }
+    if (t === 'unlock' && c.step === 1) return SFX.play('fanfare');
+    if (t === 'conclusion' && c.step === c.steps - 1) return SFX.play('end');
+    if (t === 'situation' || t === 'cutscene') return;              // 대사는 글자 소리로
+    SFX.play('page');
+  }
   function renderScreen() {
     const c = cur();
     const main = h('main', { class: 'stage', 'data-scene': c.sc.id, 'data-type': c.sc.type, 'data-case': c.sc.caseId || '', 'data-step': c.step, 'data-round': c.sc.round || '' });
@@ -1434,6 +1496,7 @@
     const at = c.sc.id + ':' + c.step;
     if (at !== lastShown) {
       main.setAttribute('data-enter', lastShown && lastShown.split(':')[0] === c.sc.id ? 'step' : 'scene');
+      if (lastShown) sceneSound(c, main.getAttribute('data-enter'));
       lastShown = at;
     }
     append(main, SCREEN[c.sc.type](c));
@@ -1466,6 +1529,7 @@
     }
     if (!card) { lastInfo = ''; return null; }
     const fresh = lastInfo !== c.info; lastInfo = c.info;
+    if (fresh) SFX.play('pop');
     return h('div', { class: 'info' + (fresh ? ' is-fresh' : ''), onclick: VIEW === 'host' ? function () { showInfo(null); } : null },
       h('div', { class: 'info__card', onclick: function (e) { e.stopPropagation(); } },
         card,
@@ -1556,6 +1620,7 @@
     const list = live ? null : choicesOf(c.sc.key, c.sc.round);
     const ch = list && list[it.c];
     const fresh = lastZoom !== c.zoom.k + ':' + c.zoom.p;          // 새로 띄운 것일 때만 효과
+    if (fresh) SFX.play('pop');
     lastZoom = c.zoom.k + ':' + c.zoom.p;
     return h('div', { class: 'reason-zoom' + (fresh ? ' is-fresh' : ''), 'data-pid': it.pid,
       onclick: VIEW === 'host' ? function () { zoomReason(c.sc.vkey, null); } : null },
@@ -1867,9 +1932,16 @@
     chrome.scene = h('span', { class: 'topbar__scene' });
     chrome.count = h('span', { class: 'topbar__count' });
     chrome.conn = h('span', { class: 'topbar__conn' });
+    chrome.hearts = h('span', { class: 'topbar__hearts' });
+    chrome.session = h('span', { class: 'topbar__session' });
     chrome.flash = h('p', { class: 'flash', hidden: true });
     if (DEMO) app.appendChild(buildDemoBar());
-    app.appendChild(h('div', { class: 'topbar' }, chrome.title, chrome.scene, chrome.count, chrome.conn));
+    app.appendChild(h('div', { class: 'topbar' }, chrome.title, chrome.scene, chrome.hearts, chrome.count, chrome.session, chrome.conn));
+    if (VIEW === 'screen') {                                    // 브라우저는 한 번 누르기 전에는 소리를 막음 → 발표 화면에서 한 번 누름
+      chrome.sound = h('button', { type: 'button', class: 'sound-btn', hidden: true, onclick: function () { SFX.unlock(); SFX.play('pop'); updateChrome(); } }, '🔈 소리 켜기');
+      app.appendChild(chrome.sound);
+      ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (!SFX.ready()) { SFX.unlock(); setTimeout(updateChrome, 50); } }); });
+    }
     app.appendChild(chrome.flash);
     chrome.view = h('div', { id: 'view' });
     app.appendChild(chrome.view);
@@ -1892,14 +1964,22 @@
     if (!chrome) return;
     const c = cur();
     const flow = VIEW === 'play' ? null : stageFlow(c);
-    if (flow) chrome.scene.replaceChildren(flow, h('span', { class: 'topbar__session' }, ' · 세션 ' + SESSION));
-    else chrome.scene.textContent = VIEW === 'play' ? '' : c.sc.label + (c.steps > 1 ? ' (' + (c.step + 1) + '/' + c.steps + ')' : '') +
-      (VIEW !== 'play' ? ' · 세션 ' + SESSION : '');                  // 발표자 화면과 발표 화면의 세션이 같은지 눈으로 맞춰 볼 수 있게
+    if (flow) chrome.scene.replaceChildren(flow);
+    else chrome.scene.textContent = VIEW === 'play' ? '' : c.sc.label + (c.steps > 1 ? ' (' + (c.step + 1) + '/' + c.steps + ')' : '');
+    chrome.session.textContent = VIEW === 'play' ? '' : '세션 ' + SESSION;   // 발표자 화면과 발표 화면의 세션이 같은지 눈으로 맞춰 볼 수 있게
     chrome.count.textContent = VIEW === 'play' ? '' : '입장 ' + playerCount() + '명';
     chrome.conn.textContent = DEMO ? '데모 모드' : (S.connected ? '연결됨' : '연결 중…');
     chrome.conn.className = 'topbar__conn ' + (DEMO ? 'is-demo' : S.connected ? 'is-on' : 'is-off');
     chrome.flash.hidden = !(S.flash || S.fatal);
     chrome.flash.textContent = S.fatal || S.flash;
+    // 게임 상태창: 지금 사례의 4인 호감도(반 평균 누적)
+    const hearts = VIEW !== 'play' && c.sc.caseId ? classAffinity(c.sc.caseId, c.idx) : null;
+    chrome.hearts.replaceChildren.apply(chrome.hearts, hearts ? CONTENT.characters.map(function (ch) {
+      const w = who(ch.id, c.sc.caseId), v = hearts[ch.id] || 0;
+      return h('span', { class: 'heart ' + signClass(v), 'data-char': ch.id, title: (w.tag || w.name) + ' 호감도' }, w.emoji, h('b', null, h('span', { class: 'heart__sym' }, v < 0 ? '💔' : '❤'), fmtSigned(v)));
+    }) : []);
+    if (chrome.sound) chrome.sound.hidden = !(CONFIG.sound !== false && c.snd && !SFX.ready());
+    document.body.setAttribute('data-case', VIEW === 'play' ? '' : (c.sc.caseId || ''));
   }
 
   let ctl = null;
@@ -1930,10 +2010,12 @@
     ctl.resetYes = h('button', { type: 'button', class: 'danger', hidden: true, onclick: function () { S.ui.resetArmed = false; resetAll(); requestRender(); } }, '정말 지움 (참가자·투표 전부)');
     ctl.resetNo = h('button', { type: 'button', hidden: true, onclick: function () { S.ui.resetArmed = false; requestRender(); } }, '취소');
 
+    ctl.sndBtn = h('button', { type: 'button', title: '발표 화면에서 나는 효과음. 발표 화면 왼쪽 아래 "소리 켜기"를 한 번 눌러야 소리가 납니다',
+      onclick: function () { setState({ snd: !cur().snd }); } });
     ctl.note = h('p', { class: 'controls__note', hidden: true });     // 발표자 메모(발표 화면에는 안 나옴)
     return h('div', { class: 'controls' },
       ctl.note,
-      h('div', { class: 'controls__main' }, ctl.prev, ctl.next, ctl.pos, ctl.jump, ctl.routeBox, ctl.voteBox),
+      h('div', { class: 'controls__main' }, ctl.prev, ctl.next, ctl.pos, ctl.jump, ctl.routeBox, ctl.voteBox, ctl.sndBtn),
       h('details', { class: 'controls__more' },
         h('summary', null, '테스트 도구'),
         h('button', { type: 'button', onclick: function () { addBots(5); } }, '가상 참가자 5명 추가'),
@@ -1969,6 +2051,8 @@
   function updateControls() {
     if (!ctl) return;
     const c = cur();
+    ctl.sndBtn.hidden = CONFIG.sound === false;
+    ctl.sndBtn.textContent = '효과음: ' + (c.snd ? '켬' : '끔');
     const note = hostNote(c);
     ctl.note.hidden = !note;
     ctl.note.replaceChildren(h('strong', null, '메모 '), note ? T(note) : '');

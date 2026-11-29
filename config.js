@@ -47,6 +47,7 @@ const CONFIG = {
   reasonZoomName: true,    /* 발표자가 이유를 눌러 크게 띄울 때는 쓴 사람 이름·학과를 같이 보여 줌. 크게 띄울 때도 익명이면 false */
   reasonsPerPage: 6,       /* 결과 장면의 이유 창에 한 장에 보이는 개수. ↓ 키나 "이유 다음 장" 버튼으로 넘김 */
   reasonsLive: 4,          /* 투표 중 이유 창에 보이는 개수(방금 들어온 것부터) */
+  sound: true,             /* 발표 화면 효과음. false 면 효과음과 '소리 켜기' 단추를 아예 안 씀 */
   showDraftMarks: true,    /* 임시 문구 옆에 "임시" 표시 (발표 전에는 false) */
   hostKey: '',             /* 값을 넣으면 발표자 화면 주소에 &key=값 이 있어야 열림 (간단한 가림막 수준) */
 };

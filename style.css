@@ -63,7 +63,7 @@ body.view-play .is-draft::after { content: none; }
 .flow__item.is-done { color: var(--fg); }
 .flow__item.is-now .flow__label { background: var(--accent); color: #fff; font-weight: 700; }
 .flow__item.is-now .flow__step { color: #dfe6fb; }
-.topbar__session { white-space: nowrap; }
+.topbar__session { white-space: nowrap; font-size: .9em; }
 /* ==형광펜== 표시 */
 mark.hl { background: linear-gradient(transparent 58%, #ffe58a 58%); color: inherit; padding: 0 .05em; }
 /* [[용어]]: 풀이가 있는 말. 발표자 화면에서는 눌러서 풀이를 띄움(발표 화면에도 같이 뜸) */
@@ -515,4 +515,66 @@ body.view-host .reason-zoom { bottom: 0; cursor: zoom-out; }
   .stage[data-enter] *, .stage[data-enter] *::before, .reason-zoom, .reason-zoom__card, .reason-wall, .wall-note, .vn__next, .lobby__press { animation: none !important; }
   .stage[data-enter] > .title-card { display: none; }
   .vn .speakers__char, .sheet, .sheet__card, .info, .info__card { animation: none !important; }
+}
+
+/* ============================================================
+   게임 화면 (발표 화면·발표자 화면). 휴대폰에는 적용 안 됨
+     body[data-case]   지금 사례(saemangeum / taiwan / 빈 값). 사례 밖은 밤하늘 타이틀 화면
+     .stage            가운데 흰 게임 창
+     .topbar           위쪽 상태창(EPISODE·STAGE 진행 줄, 4인 호감도 하트)
+   그림 배경을 쓰려면 아래 background 를 url(그림) 으로 바꾸면 됨
+   ============================================================ */
+body.view-screen, body.view-host { background: radial-gradient(ellipse at 50% -10%, #34467e 0%, #161c38 60%, #0d1126 100%) fixed; transition: background .6s; }
+body.view-screen[data-case="saemangeum"], body.view-host[data-case="saemangeum"] { background: linear-gradient(180deg, #8fb8d8 0%, #c9dce8 40%, #b6a78a 41%, #8d7c5f 75%, #6f6048 100%) fixed; }   /* 하늘과 갯벌 */
+body.view-screen[data-case="taiwan"], body.view-host[data-case="taiwan"] { background: linear-gradient(180deg, #9fbfa3 0%, #6f9678 35%, #44694f 70%, #2c4634 100%) fixed; }                  /* 숲 */
+body.view-screen .stage, body.view-host .stage { margin-top: .45em; padding-top: .8em; background: rgba(255, 255, 255, .95); border-radius: 18px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35), inset 0 0 0 1px rgba(255, 255, 255, .6); }
+/* 상태창 */
+body.view-screen .topbar, body.view-host .topbar { align-items: center; background: rgba(10, 14, 34, .9); color: #b8c3e6; border-bottom: 0; }
+body.view-screen .topbar__title, body.view-host .topbar__title { color: #ffb3cf; letter-spacing: .02em; }
+body.view-screen .flow__where, body.view-host .flow__where { color: #9fc0ff; }
+body.view-screen .flow__item.is-done, body.view-host .flow__item.is-done { color: #fff; }
+body.view-screen .flow__item + .flow__item::before, body.view-host .flow__item + .flow__item::before { background: #46557f; }
+body.view-screen .flow__item.is-now .flow__label, body.view-host .flow__item.is-now .flow__label { background: #ff5c8a; box-shadow: 0 0 10px rgba(255, 92, 138, .6); }
+body.view-screen .flow__item.is-now .flow__step, body.view-host .flow__item.is-now .flow__step { color: #ffe0ea; }
+.topbar__hearts { display: inline-flex; gap: .7em; white-space: nowrap; }
+body.view-screen .topbar__scene, body.view-host .topbar__scene { min-width: 0; }
+body.view-screen .flow, body.view-host .flow { flex-wrap: nowrap; }
+.flow__where { white-space: nowrap; }
+@media (max-width: 1500px) {   /* 1366 같은 좁은 화면: 상태창을 한 줄에 맞춤 */
+  body.view-screen .topbar, body.view-host .topbar { gap: .6em; font-size: 13px; padding: .4em .7em; }
+  body.view-screen .flow__item + .flow__item::before, body.view-host .flow__item + .flow__item::before { width: .5em; margin: 0 .15em; }
+  body.view-screen .flow__label, body.view-host .flow__label { padding: .1em .3em; }
+  .heart b .heart__sym { display: none; }
+  .topbar__hearts { gap: .5em; }
+}
+.topbar__hearts:empty { display: none; }
+.heart { display: inline-flex; align-items: center; gap: .15em; }
+.heart b { font-weight: 700; }
+.heart.is-up b { color: #ff8fb1; }
+.heart.is-down b { color: #9aa6c8; }
+.heart.is-flat b { color: #d9def0; }
+body.view-screen .topbar__conn.is-on, body.view-host .topbar__conn.is-on { color: #7fdca0; }
+/* 상황 설명은 내레이션 창으로 */
+body.view-screen .scene--situation .bullets, body.view-host .scene--situation .bullets { padding: .7em 1.2em .7em 2.1em; color: #f3f5ff; background: rgba(16, 22, 50, .92); border-radius: 12px; }
+body.view-screen .scene--situation .bullets .term, body.view-host .scene--situation .bullets .term { text-decoration-color: #9fc0ff; }
+body.view-screen .scene--situation .bullets .is-draft::after, body.view-host .scene--situation .bullets .is-draft::after { color: #ffcf7a; }
+body.view-screen .scene--situation .scene__question::before, body.view-host .scene--situation .scene__question::before { content: "이번 선택 ▸ "; color: #ff5c8a; }
+/* 투표: 미연시 선택지 메뉴 */
+body.view-screen .scene--vote .choice, body.view-host .scene--vote .choice { color: #fff; background: linear-gradient(180deg, rgba(36, 50, 104, .97), rgba(20, 28, 64, .97)); border: 2px solid rgba(160, 185, 255, .45); border-radius: 16px; box-shadow: 0 4px 14px rgba(0, 0, 0, .2); }
+body.view-screen .scene--vote .choice__num, body.view-host .scene--vote .choice__num { color: #ff8fb1; }
+body.view-screen .scene--vote .choice__policy, body.view-host .scene--vote .choice__policy { color: #b9c6ef; }
+body.view-screen .scene--vote .choice .term, body.view-host .scene--vote .choice .term { text-decoration-color: #9fc0ff; }
+body.view-screen .scene--vote .choice .is-draft::after, body.view-host .scene--vote .choice .is-draft::after { color: #ffcf7a; }
+body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; }
+.stage[data-enter="scene"] .scene--vote .choice { animation: dgd-rise .4s ease-out both; }
+.stage[data-enter="scene"] .scene--vote .choice:nth-child(2) { animation-delay: .12s; }
+.stage[data-enter="scene"] .scene--vote .choice:nth-child(3) { animation-delay: .24s; }
+/* 추가 자료: 자료 획득 */
+.item-banner { display: inline-block; margin: .1em 0 .5em; padding: .25em .9em; font-size: 1.15em; font-weight: 700; color: #fff; background: linear-gradient(90deg, #2f6fe0, #7a5cff); border-radius: 999px; box-shadow: 0 3px 12px rgba(47, 111, 224, .35); }
+.stage[data-enter="scene"] .item-banner { animation: dgd-pop .6s .15s ease-out both; }
+.stage[data-enter="scene"] .scene--extra[data-kind="data"] .facts > * { animation: dgd-fade .5s .6s ease-out both; }
+/* 소리 켜기 단추(발표 화면) */
+.sound-btn { position: fixed; left: 1em; bottom: 1em; z-index: 25; padding: .5em .9em; font-size: 14px; color: #fff; background: rgba(10, 14, 34, .85); border: 1px solid rgba(255, 255, 255, .4); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) {
+  body.view-screen, body.view-host { transition: none; }
 }
