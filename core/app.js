@@ -15,7 +15,8 @@
   const SESSION = (Q.get('s') || DEFAULT_SESSION).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'main';
   const DEMO = Q.has('demo') || !(CONFIG.firebase && CONFIG.firebase.databaseURL);
   const MAX_SCORE = 2;                       // 한 Stage에서 받을 수 있는 최고 점수
-  const SCORE_WHY = ['배제', '추가 자료를 보고 수용', '처음부터 수용'];   // 0점·1점·2점이 되는 경우
+  const SCORE_WHY = ['배제', '추가 자료를 보고 수용', '처음부터 수용'];   // 0점·1점·2점이 되는 경우 (Stage에 scoreWhy 가 있으면 그것을 씀)
+  function scoreWhy(key) { const st = key && STAGE[key] ? STAGE[key].st : null; return (st && st.scoreWhy) || SCORE_WHY; }
   const NUM = ['①', '②', '③', '④'];
   let VIEW = 'play';
 
@@ -804,7 +805,7 @@
         const pull = v * n;
         if (n && (d > 0 ? pull > bestPull : pull < bestPull)) { bestPull = pull; best = g; }
       });
-      if (best != null) w[ch.id] = { g: best, n: sum.byScore[best], text: whyOf(sg.c.id, best, ch.id) };
+      if (best != null) w[ch.id] = { g: best, n: sum.byScore[best], text: whyOf(sg.c.id, best, ch.id, key) };
     });
     return w;
   }
@@ -881,7 +882,9 @@
     return h('span', { class: cls + ' ' + signClass(v) }, (v > 0 ? '❤️ 호감도 ' + fmtSigned(v) : v < 0 ? '💔 호감도 ' + fmtSigned(v) : '💬 호감도 그대로') + ' · ', T(text));
   }
   /* 사례의 affinityWhy 에서 점수(0·1·2)별 인물의 이유 */
-  function whyOf(caseId, score, charId) {
+  function whyOf(caseId, score, charId, key) {
+    const sw = key && STAGE[key] ? STAGE[key].st.affinityWhy : null;   // 이 Stage만의 이유가 있으면 그것을 씀
+    if (sw && sw[score] && sw[score][charId]) return sw[score][charId];
     const w = CASE[caseId].affinityWhy;
     return w && w[score] ? w[score][charId] : null;
   }
@@ -906,7 +909,7 @@
     const aff = affinityOf(key, out.g);
     const lines = [out.tie ? { who: 'system', text: '우리 반의 2차 선택은 반반으로 갈렸습니다.' } : { who: 'me', text: out.choice.line }];
     ((sg.st.react || {})[out.g] || []).forEach(function (r) {
-      lines.push({ who: r.who, mood: r.mood, text: r.text, why: { v: aff[r.who] || 0, text: whyOf(sg.c.id, out.g, r.who) } });
+      lines.push({ who: r.who, mood: r.mood, text: r.text, why: { v: aff[r.who] || 0, text: whyOf(sg.c.id, out.g, r.who, key) } });
     });
     return lines;
   }
@@ -1239,8 +1242,8 @@
         return h('section', { class: 'scene scene--result2 scene--react scene--vn vn', 'data-round': 2 },
           sceneHead(c, '우리 반의 선택'),
           out && !out.tie ? h('p', { class: 'vn__narration' }, '2차에서 가장 많이 고른 대사: ', NUM[out.fin] + ' ' + out.choice.tag + ' ' + out.votes + '명 · ',
-            '그 가운데 ' + out.g + '점(' + SCORE_WHY[out.g] + ') ' + out.people + '명') : null,
-          out && out.tie ? h('p', { class: 'vn__narration' }, '2차 선택이 ' + out.votes + '명씩 같았습니다 · 가장 많이 나온 결과: ' + out.g + '점(' + SCORE_WHY[out.g] + ') ' + out.people + '명') : null,
+            '그 가운데 ' + out.g + '점(' + scoreWhy(c.sc.key)[out.g] + ') ' + out.people + '명') : null,
+          out && out.tie ? h('p', { class: 'vn__narration' }, '2차 선택이 ' + out.votes + '명씩 같았습니다 · 가장 많이 나온 결과: ' + out.g + '점(' + scoreWhy(c.sc.key)[out.g] + ') ' + out.people + '명') : null,
           vnStage(reactionLines(c.sc.key), c.step - 1, c.sc.caseId, c.sc.key));
       }
       return h('section', { class: 'scene scene--result scene--result2', 'data-round': 2 },
@@ -1251,7 +1254,7 @@
         c.step >= 1 ? null : h('div', { class: 'result__detail' },
           shiftTable(sg.st, sum, c.sc.key),
           h('div', { class: 'result__points' },
-            h('p', { class: 'result__breakdown' }, '2점(' + SCORE_WHY[2] + ') ' + sum.byScore[2] + '명 · 1점(' + SCORE_WHY[1] + ') ' + sum.byScore[1] + '명 · 0점(' + SCORE_WHY[0] + ') ' + sum.byScore[0] + '명'),
+            h('p', { class: 'result__breakdown' }, '2점(' + scoreWhy(c.sc.key)[2] + ') ' + sum.byScore[2] + '명 · 1점(' + scoreWhy(c.sc.key)[1] + ') ' + sum.byScore[1] + '명 · 0점(' + scoreWhy(c.sc.key)[0] + ') ' + sum.byScore[0] + '명'),
             h('p', { class: 'result__score' }, '이번 Stage 반 점수 ', h('strong', null, sum.total + '점'),
               ' / 만점 ' + sum.max + '점 (' + sum.voters + '명 × ' + MAX_SCORE + '점)'))),
         c.step >= 1 ? null : shiftNames(c.sc.key, sg.st),
@@ -1810,9 +1813,9 @@
         wrap.appendChild(h('p', { class: 'notice' }, '2차 투표를 하지 않아 이번 Stage 점수가 없습니다.'));
       } else {
         append(wrap, myChoice(key, 2));
-        wrap.appendChild(h('p', { class: 'my-score' }, '이번 Stage 내 점수: ', h('strong', null, sc + '점'), ' (' + SCORE_WHY[sc] + ')'));
+        wrap.appendChild(h('p', { class: 'my-score' }, '이번 Stage 내 점수: ', h('strong', null, sc + '점'), ' (' + scoreWhy(key)[sc] + ')'));
         const myWhy = {};
-        CONTENT.characters.forEach(function (ch) { myWhy[ch.id] = whyOf(sg.c.id, sc, ch.id); });
+        CONTENT.characters.forEach(function (ch) { myWhy[ch.id] = whyOf(sg.c.id, sc, ch.id, key); });
         wrap.appendChild(affinityList(affinityOf(key, sc), '내 선택에 대한 반응', myWhy));
       }
       if (res && res.voters != null) {

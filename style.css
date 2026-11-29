@@ -597,3 +597,5 @@ body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; 
 .scene--vote .scene__question { margin-bottom: .35em; }
 .scene--vote .basis { margin: 0 0 .45em; padding: .25em .7em; font-size: .85em; line-height: 1.4; }
 .scene--vote .scene__head .scene__sub { margin-bottom: .3em; }
+/* 2차 결과: 점수 요약을 표 옆에 두고 그 안에서 줄바꿈 */
+.scene--result2 .result__points { flex: 1 1 18em; min-width: 0; }
