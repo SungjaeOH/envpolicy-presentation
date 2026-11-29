@@ -582,3 +582,18 @@ body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; 
 /* 추가 자료 2장으로 넘어갈 때도 자료 획득 연출 */
 .stage[data-enter="step"] .scene--extra[data-page="2"] .item-banner { animation: dgd-pop .6s .1s ease-out both; }
 .stage[data-enter="step"] .scene--extra[data-page="2"] .facts > * { animation: dgd-fade .5s .45s ease-out both; }
+
+/* 질문 아래 '근거 = …' 한 줄 */
+.basis { margin: -.2em 0 .6em; padding: .3em .7em; font-size: .92em; line-height: 1.45; background: #fff6d9; border-left: 4px solid #f0b429; border-radius: 0 8px 8px 0; }
+.basis__term { font-weight: 700; color: #8a5a00; }
+.basis--phone { margin-top: .1em; font-size: .9em; }
+
+/* 투표 화면: 근거 줄이 들어가도 한 화면에 들어가게 투표 수와 QR을 나란히 */
+.scene--vote .vote__status { margin: .5em 0 0; gap: 1em; }
+.scene--vote .vote__side { flex-direction: row; align-items: center; gap: .6em; }
+.scene--vote .vote__count { margin: 0; text-align: right; }
+.scene--vote .choice { padding: .5em .8em; }
+.scene--vote .choices { margin-bottom: .3em; }
+.scene--vote .scene__question { margin-bottom: .35em; }
+.scene--vote .basis { margin: 0 0 .45em; padding: .25em .7em; font-size: .85em; line-height: 1.4; }
+.scene--vote .scene__head .scene__sub { margin-bottom: .3em; }

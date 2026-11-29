@@ -744,6 +744,11 @@
   function gameTitle() {
     return h('h1', { class: 'game-title' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub));
   }
+  /* 질문 아래 한 줄: 질문 속 '근거'나 제도가 무엇인지 (content.js 의 basis, 2차는 final.basis) */
+  function basisLine(b, cls) {
+    if (!b || !plain(b.text)) return null;
+    return h('p', { class: 'basis' + (cls ? ' ' + cls : '') }, h('span', { class: 'basis__term' }, T(b.term), ' ='), ' ', T(b.text));
+  }
   function sceneHead(c, sub) {
     const cs = c.sc.caseId ? CASE[c.sc.caseId] : null;
     const sg = c.sc.key ? STAGE[c.sc.key] : null;
@@ -1207,6 +1212,7 @@
       return h('section', { class: 'scene scene--vote', 'data-round': c.sc.round },
         sceneHead(c, second ? '2차 투표 · 추가 자료를 본 뒤의 최종 선택. 휴대폰에서 다시 고르고 이유를 적어 주세요' : '1차 투표 · 휴대폰에서 대사를 고르고 이유를 한 줄 적어 주세요'),
         h('p', { class: 'scene__question' }, T(second ? sg.st.final.question : sg.st.question)),
+        basisLine(second ? sg.st.final.basis : sg.st.basis),
         choiceList(choicesOf(c.sc.key, c.sc.round)),
         h('div', { class: 'vote__status' },
           c.feed ? reasonWindow(c.sc.vkey, { live: true }) : null,
@@ -1718,6 +1724,7 @@
       const wrap = h('section', { class: 'pscene pscene--vote', 'data-round': round }, pHead(c),
         h('p', { class: 'pscene__round' }, second ? '2차 투표 · 최종 선택' : '1차 투표'),
         h('p', { class: 'pscene__question' }, T(second ? sg.st.final.question : sg.st.question)),
+        basisLine(second ? sg.st.final.basis : sg.st.basis, 'basis--phone'),
         recapBox(key, round));
       if (second) wrap.appendChild(myFirst(key));
       if (c.open !== vk) {
