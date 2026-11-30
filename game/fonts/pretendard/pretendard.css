@@ -1,0 +1,8 @@
+/* Pretendard (c) Kil Hyung-jin — SIL Open Font License 1.1 (OFL.txt) */
+@font-face {
+  font-family: 'Pretendard Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 45 920;
+  src: url(./PretendardVariable.woff2) format('woff2-variations');
+}
