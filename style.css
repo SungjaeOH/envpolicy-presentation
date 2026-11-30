@@ -681,3 +681,112 @@ body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; 
   .scene--vote .choices { gap: .45em; }
   .scene--vote .scene__question { margin-bottom: .3em; }
 }
+
+/* ============================================================
+   7-2 구조: 타이틀 로고, 로어북, 캐릭터 도감, 튜토리얼 게이지, 3대 분석 프레임, 에필로그, 크레딧
+   ============================================================ */
+/* 타이틀 로고: 미·연·시 → 미래 연대 시뮬레이션 (풀렸다 접혔다를 천천히 반복) */
+.game-title--logo { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .25em; }
+.logo { display: inline-flex; align-items: baseline; }
+.logo__w b { font-weight: 800; color: #2E9E6B; }
+.logo__x { display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; vertical-align: bottom; opacity: 0; animation: logo-open 7s ease-in-out 1.2s infinite; }
+.logo__dot { display: inline-block; max-width: 1em; overflow: hidden; animation: logo-dot 7s ease-in-out 1.2s infinite; }
+@keyframes logo-open { 0%, 12% { max-width: 0; opacity: 0; } 25%, 80% { max-width: 6em; opacity: 1; } 95%, 100% { max-width: 0; opacity: 0; } }
+@keyframes logo-dot { 0%, 12% { max-width: 1em; opacity: 1; } 25%, 80% { max-width: .35em; opacity: 0; } 95%, 100% { max-width: 1em; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .logo__x { max-width: none; opacity: 1; animation: none; } .logo__dot { display: none; } }
+.view-play .game-title--logo { font-size: 1.5em; }
+
+/* 7-2 비주얼라이징: 자연 느낌, 초록 분위기 (사례 밖 배경) */
+body.view-screen, body.view-host { background: radial-gradient(ellipse at 50% -10%, #5c9a72 0%, #2f5f45 55%, #183626 100%) fixed; }
+body.view-screen .topbar, body.view-host .topbar { background: rgba(16, 40, 28, .92); color: #cfe6d6; }
+
+/* 프롤로그 */
+.research-q { margin-top: 1.2em; color: var(--muted); font-size: .95em; }
+
+/* 로어북 */
+.lore { list-style: none; padding: 0; display: grid; gap: 1em; }
+.lore__rule { padding: 1em 1.3em; border: 2px solid #2E9E6B; border-radius: 14px; background: #f4fbf6; }
+.lore__rule.is-past { opacity: .55; font-size: .9em; }
+.lore__no { margin: 0; font-size: .8em; font-weight: 800; letter-spacing: .12em; color: #2E9E6B; }
+.lore__title { margin: .1em 0 .4em; font-size: 1.4em; }
+.lore__items { display: flex; flex-wrap: wrap; gap: .5em; list-style: none; padding: 0; margin: 0 0 .5em; }
+.lore__items li { padding: .2em .8em; border-radius: 999px; background: #2E9E6B; color: #fff; font-weight: 700; }
+.lore__text { margin: 0; line-height: 1.6; }
+
+/* 캐릭터 도감 */
+.dex { list-style: none; padding: 0; margin: 0; }
+.dex__card { display: flex; gap: 1.2em; align-items: flex-start; padding: 1em 1.2em; border: 3px solid var(--char, var(--line)); border-radius: 16px; background: #fff; }
+.dex--focus .dex__card { min-height: 15em; }
+.dex__portrait { flex: none; width: 5.5em; height: 7.5em; display: flex; align-items: center; justify-content: center; font-size: 2.8em; border-radius: 12px; background: color-mix(in srgb, var(--char, #ccc) 18%, #fff); }
+.dex__portrait img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
+.dex__tag { margin: 0; font-weight: 800; color: var(--char, inherit); }
+.dex__name { margin: .1em 0 .3em; font-size: 1.5em; }
+.dex__name small { font-size: .55em; color: var(--muted); }
+.dex__line { margin: 0 0 .5em; font-size: 1.25em; font-weight: 700; }
+.dex__facts { display: grid; grid-template-columns: max-content 1fr; gap: .2em .8em; margin: 0; font-size: .95em; }
+.dex__facts dt { font-weight: 700; color: var(--char, inherit); }
+.dex__facts dd { margin: 0; }
+.dex--strip { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em; margin-top: .8em; }
+.dex__chip { padding: .15em .8em; border: 2px solid var(--char, var(--line)); border-radius: 999px; font-size: .85em; opacity: .5; }
+.dex__chip.is-current { opacity: 1; background: var(--char); color: #fff; }
+.dex__chip.is-past { opacity: .8; }
+body.view-host .dex__chip, body.view-host .dex--all .dex__card { cursor: pointer; }
+.dex--all { display: grid; grid-template-columns: repeat(5, 1fr); gap: .6em; }
+.dex--all .dex__card { flex-direction: column; align-items: center; text-align: center; padding: .8em .6em; gap: .5em; }
+.dex--all .dex__portrait { width: 3.4em; height: 4.4em; font-size: 1.9em; }
+.dex--all .dex__name { font-size: 1.1em; }
+.dex--all .dex__name small { display: block; }
+.dex__line--small { font-size: .9em; font-weight: 600; }
+
+/* 튜토리얼 */
+.tutorial__role { font-size: 1.25em; font-weight: 700; }
+.tutorial__steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .8em; counter-reset: tut; }
+.tutorial__steps li { display: flex; flex-direction: column; gap: .3em; padding: .9em; border: 2px solid #2E9E6B; border-radius: 14px; background: #f4fbf6; }
+.tutorial__icon { font-size: 2em; }
+.tutorial__steps small { color: var(--muted); }
+.tutorial__rule { font-size: 1.2em; font-weight: 700; }
+
+/* 엔딩 게이지 */
+.gauge { margin: .8em 0 1.4em; }
+.gauge__track { position: relative; height: 3.2em; border: 3px solid var(--fg); border-radius: 12px; overflow: hidden; background: #eef3ef; }
+.gauge__fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #8fd3a8, #2E9E6B); }
+.stage[data-enter] .gauge__fill { transform-origin: left center; animation: dgd-grow 1.6s .2s ease-out both; }
+.gauge__seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: .3em; font-weight: 800; border-left: 2px dashed rgba(0, 0, 0, .35); }
+.gauge__seg:first-child { border-left: 0; }
+.gauge__seg.is-open { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.gauge__ticks { position: relative; height: 1.3em; font-size: .8em; color: var(--muted); }
+.gauge__ticks span { position: absolute; transform: translateX(-50%); }
+.gauge__ticks span:first-child { transform: none; }
+.gauge__ticks span:last-child { transform: translateX(-100%); }
+.gauge__value { margin: .2em 0 0; text-align: center; }
+.scene--map .gauge { margin: .4em 0 .6em; }
+.scene--map .gauge__track { height: 2.4em; }
+
+/* 3대 분석 프레임 · 실제 역사 대조 */
+.frame-table { width: 100%; border-collapse: separate; border-spacing: 0 .4em; margin: .4em 0; }
+.frame-table th, .frame-table td { padding: .55em .8em; vertical-align: top; text-align: left; }
+.frame-table thead th { font-size: .95em; }
+.frame-table thead th small { display: block; font-weight: 400; color: var(--muted); }
+.frame-table tbody th { width: 9em; color: #2E9E6B; white-space: nowrap; }
+.frame-table tbody td { background: #f4fbf6; border-radius: 10px; line-height: 1.5; }
+
+/* 에필로그·크레딧 */
+.epi-endings { list-style: none; padding: 0; display: grid; gap: .3em; margin: 0 0 .8em; }
+.epi-endings .stars { display: inline; margin-left: .6em; font-size: .85em; }
+.epilogue__p { line-height: 1.75; }
+.scene--credits { text-align: center; }
+.credits__title { letter-spacing: .15em; }
+.credits { display: grid; grid-template-columns: 1fr 1fr; gap: .5em 1.2em; max-width: 34em; margin: 1.2em auto; }
+.credits dt { text-align: right; color: var(--muted); }
+.credits dd { margin: 0; text-align: left; font-weight: 700; }
+.credits__team { font-size: 1.4em; font-weight: 800; letter-spacing: .1em; }
+.patch__text { font-size: 1.4em; line-height: 1.6; }
+.stage[data-enter="scene"] .scene--credits .credits > * { animation: dgd-rise .6s ease-out both; }
+
+/* Stage 첫 화면: 7-2-1 [화면/UI] 카드 */
+.scene--stagecard { text-align: center; }
+.stagecard__no { margin: .4em 0 0; font-size: .9em; font-weight: 800; letter-spacing: .2em; color: #2E9E6B; }
+.stagecard__title { margin: .1em 0 .2em; font-size: 2em; }
+.stagecard__sub { margin: 0; font-size: 1.15em; font-weight: 700; }
+.stagecard__bg { margin: .4em 0 1em; color: var(--muted); font-style: italic; }
+.scene--stagecard .cast { text-align: left; }

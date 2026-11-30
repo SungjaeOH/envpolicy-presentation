@@ -64,10 +64,11 @@
   const GLOSSARY = CONTENT.glossary || {};
   const SCENES = [];
   function addScene(o) { o.index = SCENES.length; SCENES.push(o); }
-  addScene({ id: 'lobby', type: 'lobby', label: '입장' });
-  addScene({ id: 'question', type: 'question', label: '핵심 질문' });
-  addScene({ id: 'cast', type: 'cast', label: '등장인물' });
-  addScene({ id: 'howto', type: 'howto', label: '진행 방식' });
+  addScene({ id: 'lobby', type: 'lobby', label: SINGLE ? 'TITLE' : '입장' });
+  addScene({ id: 'question', type: 'question', label: SINGLE ? '프롤로그' : '핵심 질문' });
+  if (SINGLE) addScene({ id: 'lore', type: 'lore', label: 'LOREBOOK · 세계관 법칙' });
+  addScene({ id: 'cast', type: 'cast', label: SINGLE ? 'LOREBOOK · 캐릭터 도감' : '등장인물' });
+  addScene({ id: 'howto', type: 'howto', label: SINGLE ? 'TUTORIAL' : '진행 방식' });
   if (SINGLE) CONTENT.cases.forEach(function (c) {
     // 브리핑 → Stage마다 대화 → 투표 → 결과·반응 → 히든 팩트 → 루트 맵 → 엔딩 → 다음 사례로 넘어가는 말
     addScene({ id: c.id + '-intro', type: 'briefing', caseId: c.id, label: c.short + ' · 브리핑' });
@@ -81,6 +82,7 @@
     addScene({ id: c.id + '-hidden', type: 'hiddenFact', caseId: c.id, label: c.short + ' · 히든 팩트' });
     addScene({ id: c.id + '-unlock', type: 'unlock', caseId: c.id, label: c.short + ' · 루트 맵' });
     addScene({ id: c.id + '-cutscene', type: 'cutscene', caseId: c.id, label: c.short + ' · 엔딩' });
+    addScene({ id: c.id + '-frame', type: 'frameS', caseId: c.id, label: c.short + ' · 3대 분석 프레임 · 실제 역사' });
     if (c.outro && c.outro.length) addScene({ id: c.id + '-outro', type: 'outro', caseId: c.id, label: c.short + ' · 다음으로' });
   });
   else CONTENT.cases.forEach(function (c) {
@@ -105,10 +107,15 @@
     addScene({ id: c.id + '-tradeoff', type: 'tradeoff', caseId: c.id, label: c.short + ' · 얻은 것과 치른 대가' });
     addScene({ id: c.id + '-ask', type: 'ask', caseId: c.id, label: c.short + ' · 엔딩 후속 질문' });
   });
-  addScene({ id: 'compare', type: 'compare', label: '두 사례 비교' });
-  addScene({ id: 'conclusion', type: 'conclusion', label: '결론' });
+  if (SINGLE) {
+    addScene({ id: 'epilogue', type: 'epilogue', label: 'TRUE EPILOGUE' });
+    addScene({ id: 'credits', type: 'credits', label: 'ENDING CREDITS & PATCH NOTES' });
+  } else {
+    addScene({ id: 'compare', type: 'compare', label: '두 사례 비교' });
+    addScene({ id: 'conclusion', type: 'conclusion', label: '결론' });
+  }
   const SCENE_BY_ID = {}; SCENES.forEach(function (s) { SCENE_BY_ID[s.id] = s; });
-  const ENDING_TYPES = { cutscene: 1, aftermath: 1, frame: 1, tradeoff: 1, ask: 1 };
+  const ENDING_TYPES = { cutscene: 1, aftermath: 1, frame: 1, tradeoff: 1, ask: 1, frameS: 1 };
 
   /* ---------- 지금 이 브라우저가 알고 있는 것 ---------- */
   const S = {
@@ -358,6 +365,11 @@
     if (sc.type === 'hiddenFact') return Math.max(1, ((CASE[sc.caseId].hidden || {}).lines || []).length);
     if (sc.type === 'outro') return Math.max(1, (CASE[sc.caseId].outro || []).length);
     if (sc.type === 'resultS') return RS_REASONS + 1;
+    if (sc.type === 'lore') return Math.max(1, ((CONTENT.lorebook || {}).rules || []).length);
+    if (sc.type === 'cast' && SINGLE) return ((CONTENT.lorebook || {}).cards || []).length + 1;   // 카드 한 장씩 → 도감 전체
+    if (sc.type === 'howto' && SINGLE) return 2;                // 역할·투표 방식 → 엔딩 게이지
+    if (sc.type === 'epilogue') return ((CONTENT.epilogue || {}).parts || []).length || 1;
+    if (sc.type === 'credits') return 3;                        // 크레딧 → 패치 노트(Q&A) → THE END
     if (sc.type === 'unlock' && SINGLE) return unlockAt(sc.caseId) + 1;   // 루트 맵(잠긴 카드 셋, 대사 줄 수만큼) → 해금
     if (sc.type === 'situation') return 1 + STAGE[sc.key].st.dialogue.length;
     if (sc.type === 'cast') return CONTENT.characters.length + 1;    // 한 명씩 → 네 명 정리
@@ -792,6 +804,15 @@
      화면 조각 (발표 화면)
      ============================================================ */
   function gameTitle() {
+    if (SINGLE && Array.isArray(CONTENT.logo)) {                 // 7-2 타이틀 로고: '미·연·시' 가 '미래 연대 시뮬레이션' 으로 풀림
+      const lead = String(CONTENT.title).replace(/미·연·시\s*$/, '');
+      return h('h1', { class: 'game-title game-title--logo', 'aria-label': CONTENT.title + ' : ' + CONTENT.titleSub },
+        lead ? h('span', { class: 'logo__lead' }, lead) : null,
+        h('span', { class: 'logo', 'aria-hidden': 'true' }, CONTENT.logo.map(function (w, i) {
+          return [i ? h('span', { class: 'logo__dot' }, '·') : null,
+            h('span', { class: 'logo__w' }, h('b', null, w[0]), h('span', { class: 'logo__x' }, w[1]))];
+        })));
+    }
     return h('h1', { class: 'game-title' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub));
   }
   /* 질문 아래 한 줄: 질문 속 '근거'나 제도가 무엇인지 (content.js 의 basis, 2차는 final.basis) */
@@ -1134,6 +1155,21 @@
         (!open || isOpen) && plain(rt.summary) ? h('span', { class: 'routes__summary' }, by ? by.emoji + ' ' : '', T(rt.summary)) : null);
     }));
   }
+  /* 엔딩 게이지: 0~4점 막대에 1.5·2.5 경계와 잠긴 엔딩 칸. avg 를 주면 그만큼 차오름 */
+  function gauge(avg, open) {
+    const full = 2 * MAX_SCORE, cutA = CONFIG.routeCut.A * full, cutC = CONFIG.routeCut.C * full;
+    const pct = function (v) { return (v / full * 100).toFixed(1) + '%'; };
+    const seg = function (r, from, to) {
+      return h('span', { class: 'gauge__seg' + (open === r ? ' is-open' : ''), 'data-route': r, style: 'left:' + pct(from) + ';width:' + pct(to - from) },
+        h('span', { class: 'gauge__lock' }, open === r ? '🔓' : '🔒'), ' 엔딩 ' + r);
+    };
+    return h('div', { class: 'gauge' + (avg != null ? ' has-value' : '') },
+      h('div', { class: 'gauge__track' },
+        avg != null ? h('span', { class: 'gauge__fill', style: 'width:' + pct(Math.max(0, Math.min(full, avg))) }) : null,
+        seg('A', 0, cutA), seg('B', cutA, cutC), seg('C', cutC, full)),
+      h('div', { class: 'gauge__ticks' }, [0, cutA, cutC, full].map(function (v) { return h('span', { style: 'left:' + pct(v) }, String(v)); })),
+      avg != null ? h('p', { class: 'gauge__value' }, '반 평균 ', h('strong', null, avg + '점')) : null);
+  }
   function starsLine(cs, rt) {
     if (!rt.stars) return null;
     return h('p', { class: 'stars' }, '최종 호감도 ', rt.stars.map(function (x, i) {
@@ -1240,6 +1276,12 @@
         playerList());
     },
     question: function () {
+      if (SINGLE && CONTENT.opening) {
+        return h('section', { class: 'scene scene--question' },
+          h('p', { class: 'scene__case' }, 'PROLOGUE'),
+          h('p', { class: 'big-question' }, T(CONTENT.opening.prologue)),
+          h('p', { class: 'research-q' }, '연구 질문 ', T(CONTENT.question)));
+      }
       return h('section', { class: 'scene scene--question' },
         h('h2', { class: 'scene__title' }, '핵심 질문'),
         h('p', { class: 'big-question' }, T(CONTENT.question)),
@@ -1247,6 +1289,7 @@
     },
     /* 등장인물: 한 명씩 크게 소개(0~3단계) → 네 명을 나란히 정리(마지막 단계) */
     cast: function (c) {
+      if (SINGLE && CONTENT.lorebook) return dexScene(c);
       const list = CONTENT.characters;
       const el = h('section', { class: 'scene scene--cast' }, h('h2', { class: 'scene__title' }, '등장인물'));
       const card = function (ch) {
@@ -1277,7 +1320,8 @@
       if (note) el.appendChild(note);
       return el;
     },
-    howto: function () {
+    howto: function (c) {
+      if (SINGLE && CONTENT.tutorial) return tutorialScene(c);
       const hw = CONTENT.howto;
       return h('section', { class: 'scene scene--howto' },
         h('h2', { class: 'scene__title' }, '진행 방식'),
@@ -1292,6 +1336,77 @@
     },
     /* 사례 소개 = 프롤로그. 투표 전에 결말이 보이지 않게 Stage 1 직전까지만 보여 줌
        (그 뒤의 연표와 결말이 담긴 문구는 루트 해금 장면의 '실제 역사'에서 나옴) */
+    /* LOREBOOK · 세계관 법칙 (7-2): 규칙을 한 장씩 */
+    lore: function (c) {
+      const lb = CONTENT.lorebook || {}, rules = lb.rules || [];
+      return h('section', { class: 'scene scene--lore' },
+        h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'LOREBOOK'), h('h2', { class: 'scene__title' }, '세계관 법칙')),
+        h('ol', { class: 'lore' }, rules.map(function (r, i) {
+          if (i > c.step) return null;
+          return h('li', { class: 'lore__rule' + (i === c.step ? ' is-current' : ' is-past') },
+            h('p', { class: 'lore__no' }, 'RULE ' + (i + 1)),
+            h('h3', { class: 'lore__title' }, T(r.title)),
+            r.items ? h('ul', { class: 'lore__items' }, r.items.map(function (x) { return h('li', null, T(x)); })) : null,
+            plain(r.text) ? h('p', { class: 'lore__text' }, T(r.text)) : null);
+        })));
+    },
+    /* 3대 분석 프레임 · 실제 역사 대조 (7-2 ENDING UNLOCK) */
+    frameS: function (c) {
+      return endingScene(c, '3대 분석 프레임 · 실제 역사 대조', function (cs, rt) {
+        const r = endingRouteFor(cs.id), ar = cs.actual.route, same = r === ar;
+        const labels = CONTENT.frameLabels || [];
+        const art = cs.routes[ar] || {};
+        return [
+          h('table', { class: 'frame-table' + (same ? ' is-same' : '') },
+            h('thead', null, h('tr', null, h('th', null, ''),
+              h('th', { 'data-route': r }, '이 엔딩 ', h('small', null, routeTitle(cs, r))),
+              same ? null : h('th', { 'data-route': ar }, '실제 역사 ', h('small', null, routeTitle(cs, ar) + '에 가장 가까움')))),
+            h('tbody', null, labels.map(function (lab, i) {
+              return h('tr', null, h('th', null, lab),
+                h('td', null, T((rt.frame || [])[i] || '')),
+                same ? null : h('td', null, T((art.frame || [])[i] || '')));
+            }))),
+          h('p', { class: 'actual-chip' + (same ? ' is-match' : '') }, same ? '이 엔딩이 실제 역사에 가장 가깝습니다.' : '실제 역사는 ' + routeTitle(cs, ar) + '에 가장 가깝습니다.'),
+        ];
+      });
+    },
+    /* TRUE EPILOGUE (7-2): 개발자 코멘터리 → 핵심 결론 */
+    epilogue: function (c) {
+      const ep = CONTENT.epilogue || {}, parts = ep.parts || [];
+      const part = parts[Math.min(c.step, parts.length - 1)] || {};
+      const el = h('section', { class: 'scene scene--epilogue' },
+        h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'TRUE EPILOGUE'), h('h2', { class: 'scene__title' }, T(part.title)),
+          plain(part.sub) ? h('p', { class: 'scene__sub' }, T(part.sub)) : null));
+      if (c.step === 0) {
+        el.appendChild(h('ul', { class: 'epi-endings' }, CONTENT.cases.map(function (cs) {
+          const sum = caseSummary(cs.id), r = sum ? sum.route : null;
+          return h('li', { 'data-case': cs.id }, h('strong', null, cs.episode ? T(cs.episode) : cs.short), ' ',
+            r ? [routeTitle(cs, r), starsLine(cs, cs.routes[r])] : h('span', { class: 'empty' }, '투표 없음'));
+        })));
+      }
+      (part.paragraphs || []).forEach(function (p) { el.appendChild(h('p', { class: 'epilogue__p' }, T(p))); });
+      return el;
+    },
+    /* ENDING CREDITS & PATCH NOTES (Q&A) → THE END */
+    credits: function (c) {
+      const cr = CONTENT.credits || {};
+      if (c.step >= 2) {
+        return h('section', { class: 'scene scene--the-end' },
+          h('p', { class: 'the-end__title' }, 'THE END'),
+          h('p', { class: 'the-end__game' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub)),
+          h('p', { class: 'the-end__credit' }, CONTENT.team));
+      }
+      if (c.step === 1) {
+        return h('section', { class: 'scene scene--patch' },
+          h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'PATCH NOTES'), h('h2', { class: 'scene__title' }, T((cr.patch || {}).title || 'Q&A'))),
+          h('p', { class: 'patch__text' }, T((cr.patch || {}).text)));
+      }
+      return h('section', { class: 'scene scene--credits' },
+        h('h2', { class: 'scene__title credits__title' }, 'ENDING CREDITS'),
+        h('p', { class: 'credits__game' }, CONTENT.title, ' ', h('small', null, CONTENT.titleSub)),
+        h('dl', { class: 'credits' }, (cr.roles || []).map(function (r) { return [h('dt', null, T(r[0])), h('dd', null, T(r[1]))]; })),
+        h('p', { class: 'credits__team' }, CONTENT.team));
+    },
     /* 브리핑: 챕터 제목과 네 사람의 첫 대화 */
     briefing: function (c) {
       const cs = CASE[c.sc.caseId];
@@ -1381,6 +1496,15 @@
           sceneHead(c),
           h('p', { class: 'vn__narration' }, T(sg.st.scene)),
           vnStage(sg.st.dialogue, c.step - 1, c.sc.caseId, c.sc.key));
+      }
+      if (SINGLE) {
+        return h('section', { class: 'scene scene--situation scene--stagecard' },
+          h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, sg.c.title)),
+          h('p', { class: 'stagecard__no' }, 'STAGE ' + (sg.i + 1)),
+          h('h2', { class: 'stagecard__title' }, T(sg.st.title)),
+          h('p', { class: 'stagecard__sub' }, 'STAGE ' + (sg.i + 1) + ' : ', T(sg.st.period)),
+          plain(sg.st.scene) ? h('p', { class: 'stagecard__bg' }, T(sg.st.scene)) : null,
+          castBar(c.sc.caseId, classAffinity(c.sc.caseId, c.idx)));
       }
       return h('section', { class: 'scene scene--situation' },
         sceneHead(c),
@@ -1489,6 +1613,7 @@
             h('h2', { class: 'scene__title' }, open ? 'ENDING ' + open + ' UNLOCKED' : 'ROUTE MAP'),
             h('p', { class: 'scene__sub' }, open ? ['두 Stage 점수를 더한 반 평균 ', h('strong', { class: 'score-line' }, sum.avg + '점'), ' / ' + sum.full + '점']
               : !sum ? '투표가 없어 엔딩을 정할 수 없습니다. 다음 엔딩 장면의 "루트 보기"에서 A·B·C를 골라 볼 수 있습니다.' : '여러분은 어느 문을 열었을까요?')));
+        if (open) el.appendChild(gauge(sum.avg, open));
         if (open) {
           el.appendChild(h('ul', { class: 'score-sum score-sum--inline' }, cs.stages.map(function (st, i) {
             const s = stageSummary(cs.id + '_' + st.id);
@@ -1496,7 +1621,7 @@
           })));
         }
         el.appendChild(routeMap(cs, open));
-        el.appendChild(h('p', { class: 'score-rule' }, T(CONTENT.howto.rule)));
+        if (!open) el.appendChild(h('p', { class: 'score-rule' }, T(CONTENT.howto.rule)));
         if (open) {
           const sp = personalSpread(cs.id);
           if (CONFIG.showPersonalRoute && sp.n) el.appendChild(h('p', { class: 'spread' }, '각자 점수로 보면: 엔딩 A ' + sp.A + '명 · 엔딩 B ' + sp.B + '명 · 엔딩 C ' + sp.C + '명'));
@@ -1642,6 +1767,56 @@
         }));
     },
   };
+  /* 캐릭터 도감: 7-2 캐릭터 프로필 */
+  function dexCard(cd, i, big) {
+    return h('li', { class: 'dex__card' + (big ? ' is-big' : ''), 'data-char': cd.char, style: plain(cd.color) ? '--char:' + cd.color : null,
+        onclick: VIEW === 'host' && !big ? function () { setState({ step: i }); } : null, title: VIEW === 'host' && !big ? '눌러서 이 인물 소개' : null },
+      h('span', { class: 'portrait dex__portrait' + (cd.image ? ' has-image' : ''), 'aria-hidden': 'true' }, cd.image ? h('img', { src: cd.image, alt: '' }) : cd.emoji),
+      h('div', { class: 'dex__body' },
+        h('p', { class: 'dex__tag' }, T(cd.tag)),
+        h('p', { class: 'dex__name' }, h('strong', null, cd.name), ' ', h('small', null, cd.age + '세 · ' + plain(cd.role))),
+        big ? [
+          h('p', { class: 'dex__line' }, '“', T(cd.line), '”'),
+          h('dl', { class: 'dex__facts' },
+            h('dt', null, '성격'), h('dd', null, T(cd.personality), cd.mbti ? ' · ' + cd.mbti : ''),
+            h('dt', null, '말투'), h('dd', null, T(cd.speech)),
+            plain(cd.signature) ? [h('dt', null, '시그니처'), h('dd', null, T(cd.signature))] : null),
+        ] : h('p', { class: 'dex__line dex__line--small' }, '“', T(cd.line), '”')));
+  }
+  function dexScene(c) {
+    const lb = CONTENT.lorebook, cards = lb.cards || [];
+    const el = h('section', { class: 'scene scene--cast scene--dex' },
+      h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'LOREBOOK'), h('h2', { class: 'scene__title' }, '캐릭터 도감',
+        h('small', null, ' ' + (c.step < cards.length ? (c.step + 1) + ' / ' + cards.length : '공략 대상 ' + cards.length + '명')))));
+    if (c.step < cards.length) {
+      el.appendChild(h('ul', { class: 'dex dex--focus' }, dexCard(cards[c.step], c.step, true)));
+      el.appendChild(h('ul', { class: 'dex dex--strip' }, cards.map(function (cd, i) {
+        return h('li', { class: 'dex__chip' + (i === c.step ? ' is-current' : i < c.step ? ' is-past' : ''), 'data-char': cd.char, style: plain(cd.color) ? '--char:' + cd.color : null,
+          onclick: VIEW === 'host' ? function () { setState({ step: i }); } : null }, cd.emoji + ' ' + cd.name);
+      })));
+    } else {
+      el.appendChild(h('ul', { class: 'dex dex--all' }, cards.map(function (cd, i) { return dexCard(cd, i, false); })));
+    }
+    if (plain(CONTENT.castNote)) el.appendChild(h('p', { class: 'cast__note' }, T(CONTENT.castNote)));
+    return el;
+  }
+  /* TUTORIAL (7-2): 플레이어 역할·투표 방식 → 엔딩 게이지(자물쇠) */
+  function tutorialScene(c) {
+    const tt = CONTENT.tutorial || {};
+    const el = h('section', { class: 'scene scene--howto scene--tutorial' },
+      h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, 'TUTORIAL'), h('h2', { class: 'scene__title' }, c.step === 0 ? '조작법' : '공략 룰')));
+    if (c.step === 0) {
+      el.appendChild(h('p', { class: 'tutorial__role' }, T(tt.role)));
+      el.appendChild(h('ol', { class: 'tutorial__steps' }, (tt.steps || []).map(function (s, i) {
+        return h('li', null, h('span', { class: 'tutorial__icon' }, s[0]), h('strong', null, T(s[1])), plain(s[2]) ? h('small', null, T(s[2])) : null);
+      })));
+      return el;
+    }
+    el.appendChild(h('p', { class: 'tutorial__rule' }, T(tt.rule)));
+    el.appendChild(gauge(null, null));
+    el.appendChild(h('p', { class: 'score-rule' }, T(CONTENT.howto.rule)));
+    return el;
+  }
   /* 엔딩 장면 공통 틀: 반 루트(또는 발표자가 고른 미리보기 루트)의 내용을 보여 줌 */
   function endingScene(c, label, body) {
     const cs = CASE[c.sc.caseId];
@@ -1732,6 +1907,7 @@
       if (c.step === 1 || c.step === 2) return;                     // 반응 대사는 글자 소리로
     }
     if (t === 'briefing' || t === 'hiddenFact' || t === 'outro') return;
+    if (t === 'credits' && c.step === 2) return SFX.play('end');
     if (t === 'conclusion' && c.step === c.steps - 1) return SFX.play('end');
     if (t === 'extra') { if (c.step === 1 && STAGE[c.sc.key].st.extra2) SFX.play('item'); return; }   // 자료 2장: 획득 소리, 대화는 글자 소리로
     if (t === 'situation' || t === 'cutscene') return;              // 대사는 글자 소리로
@@ -2109,7 +2285,7 @@
   PLAY.result2 = PLAY.afterVote2; PLAY.actual = PLAY.afterVote2;
   PLAY.unlock = PLAY.ending; PLAY.resultS = PLAY.afterVoteS; PLAY.outro = PLAY.ending;
   Object.keys(ENDING_TYPES).forEach(function (t) { PLAY[t] = PLAY.ending; });
-  PLAY.compare = PLAY.summary; PLAY.conclusion = PLAY.summary;
+  PLAY.compare = PLAY.summary; PLAY.conclusion = PLAY.summary; PLAY.epilogue = PLAY.summary; PLAY.credits = PLAY.summary;
 
   function joinForm() {
     const name = h('input', { id: 'join-name', type: 'text', maxlength: '20', autocomplete: 'name', value: S.me.name || '' });
@@ -2163,6 +2339,7 @@
   /* 휴대폰 투표 화면의 "상황 다시 보기": 상황 설명(2차는 추가 자료까지)을 펼쳐 보고, 밑줄 친 말을 누르면 풀이 */
   function recapBox(key, round) {
     const st = STAGE[key].st, ex = st.extra;
+    if (SINGLE && !(st.situation || []).length) return null;
     const texts = st.situation.concat([round === 2 ? st.final.question : st.question]);
     choicesOf(key, round).forEach(function (ch) { texts.push(ch.line, ch.policy); });
     if (round === 2) ex.rows.concat(st.extra2 ? st.extra2.rows : []).forEach(function (r) { texts.push(r[0], r[1]); });
