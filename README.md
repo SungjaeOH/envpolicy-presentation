@@ -2,7 +2,6 @@
 
 
 환경정책입문 C조 최종발표에서 쓰는 QR 참여 게임입니다. 발표 화면과 참가자(휴대폰) 화면이 같은 페이지에 들어 있습니다.
-대본은 팀 문서 7-2(배소희: 타이틀·구성·캐릭터), 7-2-1(새만금), 7-2-2(대만)입니다.
 
 이전 형식(Stage마다 1차 투표 → 추가 자료 → 2차 투표)은 `classic/` 폴더에 그대로 있습니다. 주소 뒤에 `classic/`을 붙이면 열립니다(예: https://sungjaeoh.github.io/envpolicy-presentation/classic/?view=host).
 
