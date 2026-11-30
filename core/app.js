@@ -1257,7 +1257,8 @@
           plain(ch.standard) ? h('p', { class: 'cast-intro__standard' }, '정당성 기준 ', T(ch.standard)) : null,
           h('p', { class: 'cast-intro__line' }, '“', T(ch.line), '”'));
       };
-      if (c.step >= list.length) { el.appendChild(h('ul', { class: 'cast-intro' }, list.map(card))); return el; }
+      const note = plain(CONTENT.castNote) ? h('p', { class: 'cast__note' }, T(CONTENT.castNote)) : null;
+      if (c.step >= list.length) { el.appendChild(h('ul', { class: 'cast-intro' }, list.map(card))); if (note) el.appendChild(note); return el; }
       const ch = list[c.step];
       el.appendChild(h('div', { class: 'cast-focus', 'data-char': ch.id },
         portrait(ch, 'cast-focus__portrait'),
@@ -1273,6 +1274,7 @@
         return h('li', { class: 'cast-seen__char' + (i === c.step ? ' is-current' : i < c.step ? ' is-past' : ' is-next'), 'data-char': x.id },
           i <= c.step ? [h('span', { class: 'cast__emoji' }, x.emoji), h('span', { class: 'cast__name' }, x.name)] : '?');
       })));
+      if (note) el.appendChild(note);
       return el;
     },
     howto: function () {
