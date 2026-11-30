@@ -18,6 +18,9 @@
   const SCORE_WHY = ['배제', '추가 자료를 보고 수용', '처음부터 수용'];   // 0점·1점·2점이 되는 경우 (Stage에 scoreWhy 가 있으면 그것을 씀)
   function scoreWhy(key) { const st = key && STAGE[key] ? STAGE[key].st : null; return (st && st.scoreWhy) || SCORE_WHY; }
   const NUM = ['①', '②', '③', '④'];
+  /* 진행 형식. content.js 의 format: 'single' 이면 Stage마다 투표 한 번(소희님 대본 구조), 없으면 1차 → 추가 자료 → 2차 */
+  const SINGLE = CONTENT.format === 'single';
+  const QL = SINGLE ? '' : '“', QR = SINGLE ? '' : '”';      // 선택지 글을 따옴표로 감쌀지 (대사형 선택지일 때만)
   let VIEW = 'play';
 
   /* ---------- 내용 찾아보기용 표 ---------- */
@@ -31,7 +34,7 @@
   /* 스테이지마다 투표가 두 번. 1차는 votes/<스테이지 키>, 2차는 votes/<스테이지 키>_r2 에 저장 */
   const R2 = '_r2';
   const VOTE_KEYS = [];
-  STAGE_KEYS.forEach(function (k) { VOTE_KEYS.push(k, k + R2); });
+  STAGE_KEYS.forEach(function (k) { if (SINGLE) VOTE_KEYS.push(k); else VOTE_KEYS.push(k, k + R2); });
   /* 2차 투표 내용(final)이 내용 파일에 없거나 선택지가 둘이 아니면 기본 문구로 채움 */
   STAGE_KEYS.forEach(function (k) {
     const st = STAGE[k].st;
@@ -65,7 +68,22 @@
   addScene({ id: 'question', type: 'question', label: '핵심 질문' });
   addScene({ id: 'cast', type: 'cast', label: '등장인물' });
   addScene({ id: 'howto', type: 'howto', label: '진행 방식' });
-  CONTENT.cases.forEach(function (c) {
+  if (SINGLE) CONTENT.cases.forEach(function (c) {
+    // 브리핑 → Stage마다 대화 → 투표 → 결과·반응 → 히든 팩트 → 루트 맵 → 엔딩 → 다음 사례로 넘어가는 말
+    addScene({ id: c.id + '-intro', type: 'briefing', caseId: c.id, label: c.short + ' · 브리핑' });
+    c.stages.forEach(function (st, i) {
+      const key = c.id + '_' + st.id;
+      const pre = c.short + ' · Stage ' + (i + 1) + ' · ';
+      addScene({ id: key + '-situation', type: 'situation', caseId: c.id, key: key, label: pre + '대화' });
+      addScene({ id: key + '-vote', type: 'vote', round: 1, caseId: c.id, key: key, vkey: key, label: pre + '투표' });
+      addScene({ id: key + '-result', type: 'resultS', round: 1, caseId: c.id, key: key, vkey: key, label: pre + '결과' });
+    });
+    addScene({ id: c.id + '-hidden', type: 'hiddenFact', caseId: c.id, label: c.short + ' · 히든 팩트' });
+    addScene({ id: c.id + '-unlock', type: 'unlock', caseId: c.id, label: c.short + ' · 루트 맵' });
+    addScene({ id: c.id + '-cutscene', type: 'cutscene', caseId: c.id, label: c.short + ' · 엔딩' });
+    if (c.outro && c.outro.length) addScene({ id: c.id + '-outro', type: 'outro', caseId: c.id, label: c.short + ' · 다음으로' });
+  });
+  else CONTENT.cases.forEach(function (c) {
     addScene({ id: c.id + '-intro', type: 'caseIntro', caseId: c.id, label: c.short + ' · 프롤로그' });
     c.stages.forEach(function (st, i) {
       const key = c.id + '_' + st.id;
@@ -331,8 +349,16 @@
      ============================================================ */
   function sceneOf(id) { return SCENE_BY_ID[id] || SCENES[0]; }
 
-  const R2_REASONS = 4;   // 2차 결과 장면에서 '투표한 이유' 창이 나오는 단계 (1~3단계는 반응 대사)
+  const R2_REASONS = 4;
+  const RS_REASONS = 4;   // 투표 한 번 형식의 결과 장면: 표·점수 → 우리 반 선택 → 반응 둘 → 이유(4단계)   // 2차 결과 장면에서 '투표한 이유' 창이 나오는 단계 (1~3단계는 반응 대사)
+  /* 투표 한 번 형식의 루트 맵에서 카드가 열리는 단계 = 루트 맵 대사(mapLines) 줄 수 */
+  function unlockAt(caseId) { return Math.max(1, (CASE[caseId].mapLines || []).length); }
   function stepsOf(sc) {
+    if (sc.type === 'briefing') return Math.max(1, (CASE[sc.caseId].briefing || []).length);
+    if (sc.type === 'hiddenFact') return Math.max(1, ((CASE[sc.caseId].hidden || {}).lines || []).length);
+    if (sc.type === 'outro') return Math.max(1, (CASE[sc.caseId].outro || []).length);
+    if (sc.type === 'resultS') return RS_REASONS + 1;
+    if (sc.type === 'unlock' && SINGLE) return unlockAt(sc.caseId) + 1;   // 루트 맵(잠긴 카드 셋, 대사 줄 수만큼) → 해금
     if (sc.type === 'situation') return 1 + STAGE[sc.key].st.dialogue.length;
     if (sc.type === 'cast') return CONTENT.characters.length + 1;    // 한 명씩 → 네 명 정리
     if (sc.type === 'unlock') return 3;                         // 점수와 세 루트 개요 → 루트 해금 → 실제 역사
@@ -373,6 +399,7 @@
      2차 투표를 하지 않았으면 점수 없음(null). 점수 방식을 바꾸려면 이 함수만 고치면 됨 */
   function stageScore(key, v1, v2) {
     const st = STAGE[key].st;
+    if (SINGLE) return validPick(v1, st.choices.length) ? (st.choices[v1.c].score | 0) : null;   // 투표 한 번: 고른 선택지의 점수 그대로
     if (!validPick(v2, st.final.choices.length)) return null;
     if (!st.final.choices[v2.c].accept) return 0;
     return validPick(v1, st.choices.length) && st.choices[v1.c].score === MAX_SCORE ? MAX_SCORE : 1;
@@ -399,22 +426,23 @@
     Object.keys(a).forEach(function (pid) {
       if (!S.players[pid] || !validPick(a[pid], n1.length)) return;   // 지워진 참가자의 표는 세지 않음
       n1[a[pid].c] += 1; voters1 += 1;
+      if (SINGLE) { const sc = stageScore(key, a[pid]); total += sc; byScore[sc] += 1; }
     });
-    Object.keys(b).forEach(function (pid) {
+    if (!SINGLE) Object.keys(b).forEach(function (pid) {
       if (!S.players[pid]) return;
       const sc = stageScore(key, a[pid], b[pid]);
       if (sc == null) return;
       n2[b[pid].c] += 1; voters2 += 1; total += sc; byScore[sc] += 1;
       if (validPick(a[pid], n1.length)) move[a[pid].c][b[pid].c] += 1;
     });
-    const aff = {};
+    const aff = {}, scored = SINGLE ? voters1 : voters2;
     CONTENT.characters.forEach(function (ch) {
       let sum = 0;
       byScore.forEach(function (cnt, sc) { sum += cnt * (affinityOf(key, sc)[ch.id] || 0); });
-      aff[ch.id] = voters2 ? Math.round(sum / voters2 * 10) / 10 : 0;
+      aff[ch.id] = scored ? Math.round(sum / scored * 10) / 10 : 0;
     });
     return { n1: n1, voters1: voters1, n2: n2, voters2: voters2, move: move, byScore: byScore,
-      total: total, voters: voters2, max: voters2 * MAX_SCORE, aff: aff };
+      total: total, voters: scored, max: scored * MAX_SCORE, aff: aff };
   }
 
   /* 반 전체 점수 ÷ 만점 → 루트 */
@@ -427,12 +455,27 @@
   }
   /* 개인 점수(0~4) → 루트 */
   function personalRoute(score) {
+    if (SINGLE) return routeOf(score, CASE_MAX());
     return score <= CONFIG.personalCut.A ? 'A' : score <= CONFIG.personalCut.B ? 'B' : 'C';
   }
 
-  /* 한 사례의 합계. 만점 = 2차 투표를 한 사람 수 × 2점 (2차 투표를 안 한 사람은 계산에서 빠짐) */
+  function CASE_MAX() { return 2 * MAX_SCORE; }                 // 한 사례 개인 만점(Stage 2개 × 2점)
+  /* 한 사례의 합계. 만점 = 2차 투표를 한 사람 수 × 2점 (2차 투표를 안 한 사람은 계산에서 빠짐)
+     투표 한 번 형식: 반 평균 = Stage별 평균 점수의 합(0~4점). 1.5점 이하 A, 2.5점 이상 C (= routeCut × 4점) */
   function caseSummary(caseId) {
     const c = CASE[caseId];
+    if (SINGLE) {
+      let avg = 0, total = 0, max = 0, n = 0;
+      c.stages.forEach(function (st) {
+        const s = stageSummary(c.id + '_' + st.id);
+        total += s.total; max += s.max;
+        if (s.voters) { avg += s.total / s.voters; n += 1; }
+      });
+      if (!n) return null;
+      const full = n * MAX_SCORE;
+      avg = Math.round(avg * 100) / 100;
+      return { total: total, max: max, avg: avg, full: full, pct: Math.round(avg / full * 1000) / 10, route: routeOf(avg, full) };
+    }
     let total = 0, max = 0;
     c.stages.forEach(function (st) { const s = stageSummary(c.id + '_' + st.id); total += s.total; max += s.max; });
     if (!max) return null;
@@ -463,7 +506,7 @@
     CONTENT.characters.forEach(function (ch) { sums[ch.id] = 0; });
     CASE[caseId].stages.forEach(function (st) {
       const key = caseId + '_' + st.id;
-      if (SCENE_BY_ID[key + '-result2'].index > uptoIdx) return;       // 2차 결과를 공개한 스테이지까지만
+      if (SCENE_BY_ID[key + (SINGLE ? '-result' : '-result2')].index > uptoIdx) return;       // 결과를 공개한 스테이지까지만
       const a = stageSummary(key).aff;
       CONTENT.characters.forEach(function (ch) { sums[ch.id] += a[ch.id]; });
     });
@@ -525,7 +568,7 @@
   function setPeek(route) { return setState({ peek: route || null, step: 0 }); }
   function toggleFeed() { return setState({ feed: !cur().feed }); }
   /* 결과 장면의 이유 창을 다음 장으로 (마지막 장 다음은 첫 장) */
-  function reasonWindowShown(c) { return c.sc.type === 'result1' || (c.sc.type === 'result2' && c.step >= R2_REASONS); }
+  function reasonWindowShown(c) { return c.sc.type === 'result1' || (c.sc.type === 'result2' && c.step >= R2_REASONS) || (c.sc.type === 'resultS' && c.step >= RS_REASONS); }
   /* 타자 효과: 대사가 한 글자씩 나옴. 발표자가 → 를 누르면 먼저 그 줄을 다 보여 주고(발표 화면도 같이), 한 번 더 누르면 다음 대사.
      자동 검사(브라우저 자동화)에서는 주소에 typing=1 이 있을 때만 켬 */
   const TYPE_ON = (CONFIG.typeSpeed | 0) > 0 && (!navigator.webdriver || Q.has('typing'));
@@ -609,7 +652,11 @@
         const w = want[sc.key] || (want[sc.key] = {});
         w.m0 = s2.n2[0] || 0; w.m1 = s2.n2[1] || 0; w.voters = s2.voters; w.total = s2.total; w.max = s2.max;
       }
-      if (sc.type === 'unlock' && (sc.index < c.idx || (sc.index === c.idx && c.step >= 1))) {
+      if (sc.type === 'resultS' && sc.index <= c.idx) {            // 투표 한 번 형식의 결과: 표 수와 반 점수
+        const s = stageSummary(sc.key);
+        want[sc.key] = { n0: s.n1[0] || 0, n1: s.n1[1] || 0, n2: s.n1[2] || 0, voters1: s.voters1, voters: s.voters, total: s.total, max: s.max };
+      }
+      if (sc.type === 'unlock' && (sc.index < c.idx || (sc.index === c.idx && c.step >= (SINGLE ? unlockAt(sc.caseId) : 1)))) {
         const sum = caseSummary(sc.caseId);
         if (sum) want[sc.caseId] = sum;
       }
@@ -666,7 +713,8 @@
     const head = ['이름', '학과', '가상 참가자'];
     STAGE_KEYS.forEach(function (k) {
       const p = STAGE[k].c.short + ' S' + (STAGE[k].i + 1);
-      head.push(p + ' 1차 선택', p + ' 1차 이유', p + ' 2차 선택', p + ' 2차 이유', p + ' 점수');
+      if (SINGLE) head.push(p + ' 선택', p + ' 이유', p + ' 점수');
+      else head.push(p + ' 1차 선택', p + ' 1차 이유', p + ' 2차 선택', p + ' 2차 이유', p + ' 점수');
     });
     CONTENT.cases.forEach(function (c) { head.push(c.short + ' 개인 합계'); });
     const rows = [head];
@@ -680,7 +728,8 @@
         const c1 = validPick(v1, st.choices.length) ? st.choices[v1.c] : null;
         const c2 = validPick(v2, st.final.choices.length) ? st.final.choices[v2.c] : null;
         const sc = stageScore(k, v1, v2);
-        row.push(c1 ? NUM[v1.c] + ' ' + c1.tag : '', c1 ? v1.r || '' : '',
+        if (SINGLE) row.push(c1 ? NUM[v1.c] + ' ' + c1.tag : '', c1 ? v1.r || '' : '', sc == null ? '' : sc);
+        else row.push(c1 ? NUM[v1.c] + ' ' + c1.tag : '', c1 ? v1.r || '' : '',
           c2 ? NUM[v2.c] + ' ' + c2.tag : '', c2 ? v2.r || '' : '', sc == null ? '' : sc);
         if (sc != null) sums[STAGE[k].c.id] = (sums[STAGE[k].c.id] || 0) + sc;
       });
@@ -773,9 +822,10 @@
     if (id === 'me') return { id: 'me', emoji: '🙋', name: '나', tag: '우리 반', image: null };   // 주인공 = 반 전체. 무대에는 서지 않고 이름표만 나옴
     const ch = CHAR[id];
     if (!ch) return null;
-    if (id !== 'field' || !caseId) return { id: id, emoji: ch.emoji, name: ch.name, tag: null, image: ch.image };
+    if (id !== 'field' || !caseId) return { id: id, emoji: ch.emoji, name: ch.name, tag: SINGLE ? ch.call || null : null, image: ch.image };
     const cs = CASE[caseId], sg = key ? STAGE[key] : null;
-    return { id: id, emoji: cs.fieldEmoji || ch.emoji, name: plain((sg && sg.st.fieldAs) || cs.fieldRole) || ch.name, tag: ch.name, image: cs.fieldImage || ch.image };
+    return { id: id, emoji: cs.fieldEmoji || ch.emoji, name: plain((sg && sg.st.fieldAs) || cs.fieldRole) || ch.name,
+      tag: SINGLE ? cs.fieldCall || null : ch.name, image: cs.fieldImage || ch.image };
   }
   function whoName(w) { return [w.name, w.tag ? h('small', { class: 'who__tag' }, ' ' + w.tag) : null]; }
   function castBar(caseId, sums, delta, why) {
@@ -783,8 +833,8 @@
       const w = who(ch.id, caseId);
       return h('li', { class: 'cast__char', 'data-char': ch.id },
         h('span', { class: 'cast__emoji' }, w.emoji),
-        h('span', { class: 'cast__name' }, w.tag || w.name),
-        w.tag ? h('span', { class: 'cast__role' }, w.name) : null,
+        h('span', { class: 'cast__name' }, SINGLE ? w.name : w.tag || w.name),
+        w.tag && !SINGLE ? h('span', { class: 'cast__role' }, w.name) : null,
         meter(sums[ch.id] || 0),
         delta ? h('span', { class: 'cast__delta ' + signClass(delta[ch.id]) }, '이번 Stage ' + fmtSigned(delta[ch.id])) : null,
         delta ? h('span', { class: 'cast__pop ' + signClass(delta[ch.id]), 'aria-hidden': 'true' },
@@ -863,16 +913,59 @@
         h('span', { class: 'vn__next', 'aria-hidden': 'true' }, '▼')),
     ];
   }
+  function vnBox(lines, step, caseId, key) {
+    const ln = lines[Math.min(step, lines.length - 1)] || {};
+    const w = who(ln.who, caseId, key);
+    return h('div', { class: 'vn__box', 'data-char': w ? ln.who : 'system' },
+      w ? h('p', { class: 'vn__name' }, w.emoji + ' ', whoName(w)) : null,
+      dialogueBox(lines, step, caseId, key),
+      h('span', { class: 'vn__next', 'aria-hidden': 'true' }, '▼'));
+  }
+  /* 투표 한 번 형식: 반이 가장 많이 고른 선택지. 표가 같으면 반 평균 점수에 가까운 쪽(그래도 같으면 낮은 점수) */
+  function topChoice(key) {
+    const st = STAGE[key].st, sum = stageSummary(key);
+    if (!sum.voters1) return null;
+    const top = Math.max.apply(null, sum.n1);
+    const tied = [];
+    sum.n1.forEach(function (n, i) { if (n === top) tied.push(i); });
+    let pick = tied[0];
+    if (tied.length > 1) {
+      const avg = sum.total / sum.voters;
+      tied.forEach(function (i) {
+        const d = Math.abs((st.choices[i].score | 0) - avg), dp = Math.abs((st.choices[pick].score | 0) - avg);
+        if (d < dp - 1e-9 || (Math.abs(d - dp) < 1e-9 && (st.choices[i].score | 0) < (st.choices[pick].score | 0))) pick = i;
+      });
+    }
+    return { i: pick, ch: st.choices[pick], votes: top, tie: tied.length > 1, tied: tied };
+  }
+  /* 그 선택지에 붙은 두 인물의 반응. 줄마다 aff 에 적힌 인물의 호감도 변화를 같이 보여 줌 */
+  function reactLinesS(key) {
+    const t = topChoice(key);
+    if (!t) return [{ who: 'system', text: '아직 투표 결과가 없습니다.' }];
+    return (t.ch.react || []).map(function (r) {
+      const ids = r.aff || [r.who];
+      return { who: r.who, mood: r.mood, text: r.text, chips: ids.map(function (id) { return { id: id, v: (t.ch.affinity || {})[id] || 0 }; }) };
+    });
+  }
+  function affChips(chips, caseId) {
+    if (!chips || !chips.length) return null;
+    return h('span', { class: 'aff-chips' }, chips.map(function (c) {
+      const w = who(c.id, caseId);
+      return h('span', { class: 'aff-chip ' + signClass(c.v), 'data-char': c.id },
+        (c.v > 0 ? '❤️ ' : c.v < 0 ? '💔 ' : '💬 ') + w.name + ' ' + (c.v > 0 ? '▲' : c.v < 0 ? '▼' : '') + (c.v ? Math.abs(c.v) : '그대로'));
+    }));
+  }
   function dialogueBox(lines, step, caseId, key) {
     const box = h('div', { class: 'dialogue' });
     lines.forEach(function (ln, i) {
       if (i > step) return;
       const w = who(ln.who, caseId, key);
       box.appendChild(h('p', { class: 'dialogue__line ' + (i === step ? 'is-current' : 'is-past') + (w ? '' : ' dialogue__line--system'), 'data-char': ln.who },
-        w ? h('span', { class: 'dialogue__who' }, w.emoji + ' ' + w.name, w.tag ? ' · ' + w.tag : '',
+        w ? h('span', { class: 'dialogue__who' }, w.emoji + ' ' + w.name, w.tag ? (SINGLE ? ' ' : ' · ') + w.tag : '',
           plain(ln.mood) ? h('em', { class: 'dialogue__mood' }, ' (', T(ln.mood), ')') : null) : null,
         h('span', { class: 'dialogue__text' }, T(ln.text)),
-        ln.why ? whyBadge(ln.why.v, ln.why.text, 'dialogue__why') : null));
+        ln.why ? whyBadge(ln.why.v, ln.why.text, 'dialogue__why') : null,
+        ln.chips && i === step ? affChips(ln.chips, caseId) : null));
     });
     return box;
   }
@@ -918,8 +1011,9 @@
       return h('li', { class: 'choice' + (VIEW === 'host' ? ' is-clickable' : ''), 'data-choice': i,
           title: VIEW === 'host' ? '눌러서 크게 보기' : null, onclick: VIEW === 'host' ? function () { showInfo('c:' + i); } : null },
         h('span', { class: 'choice__num' }, NUM[i]),
-        h('span', { class: 'choice__line' }, '“', T(ch.line), '”'),
-        CONFIG.showPolicyOnVote ? h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null) : null);
+        SINGLE ? h('strong', { class: 'choice__tag' }, ch.tag) : null,
+        h('span', { class: 'choice__line' }, QL, T(ch.line), QR),
+        CONFIG.showPolicyOnVote && !SINGLE ? h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null) : null);
     }));
   }
   /* 선택지별 표 수 막대. counts[i] = i번 선택지의 표 수 */
@@ -931,8 +1025,9 @@
       return h('li', { class: 'tally__row' + (n > 0 && n === top ? ' is-top' : ''), 'data-choice': i },
         h('div', { class: 'tally__label' },
           h('span', { class: 'choice__num' }, NUM[i]),
-          h('span', { class: 'choice__line' }, '“', T(ch.line), '”'),
-          h('span', { class: 'choice__policy' }, ch.tag)),
+          SINGLE ? h('strong', { class: 'choice__tag' }, ch.tag, h('small', { class: 'choice__pts' }, ' ' + (ch.score | 0) + '점')) : null,
+          h('span', { class: 'choice__line' }, QL, T(ch.line), QR),
+          SINGLE ? null : h('span', { class: 'choice__policy' }, ch.tag)),
         h('div', { class: 'tally__bar' }, h('span', { class: 'tally__fill', style: 'width:' + pct + '%' })),
         h('div', { class: 'tally__num' }, n + '명 (' + pct + '%)'));
     }));
@@ -1023,6 +1118,28 @@
             h('button', { type: 'button', class: 'link feed__zoom', onclick: function (e) { e.stopPropagation(); zoomReason(vkey, it.pid); } }, '확대'),
             h('button', { type: 'button', class: 'link feed__hide', onclick: function (e) { e.stopPropagation(); setHidden(vkey, it.pid, true); } }, '숨김')) : null);
       })) : h('p', { class: 'empty reason-window__empty' }, opt.live ? '아직 들어온 이유가 없습니다.' : '적힌 이유가 없습니다.'));
+  }
+  function routeTitle(cs, r) {
+    if (SINGLE && cs && cs.routes && cs.routes[r] && plain(cs.routes[r].title)) return '엔딩 ' + r + ' 《' + plain(cs.routes[r].title) + '》';
+    return CONTENT.routes[r].name + ' 〈' + CONTENT.routes[r].title + '〉';
+  }
+  /* 루트 맵(투표 한 번 형식): 엔딩 카드 셋. open = 해금된 루트(공개 전이면 비움) */
+  function routeMap(cs, open) {
+    return h('ol', { class: 'routes routes--map' }, ['A', 'B', 'C'].map(function (r) {
+      const rt = cs.routes[r] || {}, isOpen = open === r, by = rt.by ? who(rt.by, cs.id) : null;
+      return h('li', { class: 'routes__item' + (isOpen ? ' is-open' : '') + (open && !isOpen ? ' is-locked' : ''), 'data-route': r },
+        h('span', { class: 'routes__mark' }, open ? (isOpen ? '🔓 해금' : '🔒') : '🔒'),
+        h('strong', { class: 'routes__name' }, routeTitle(cs, r)),
+        plain(rt.range) ? h('span', { class: 'routes__range' }, T(rt.range)) : null,
+        (!open || isOpen) && plain(rt.summary) ? h('span', { class: 'routes__summary' }, by ? by.emoji + ' ' : '', T(rt.summary)) : null);
+    }));
+  }
+  function starsLine(cs, rt) {
+    if (!rt.stars) return null;
+    return h('p', { class: 'stars' }, '최종 호감도 ', rt.stars.map(function (x, i) {
+      const w = who(x.who, cs.id);
+      return [i ? ' · ' : '', h('span', { class: 'stars__who', 'data-char': x.who }, w.emoji + ' ' + w.name + ' '), h('span', { class: 'stars__n' }, '★★★★★'.slice(0, x.n) + '☆☆☆☆☆'.slice(0, 5 - x.n))];
+    }));
   }
   function routeBanner(cs, r, withIntro) {
     return h('div', { class: 'route-banner', 'data-route': r },
@@ -1173,6 +1290,69 @@
     },
     /* 사례 소개 = 프롤로그. 투표 전에 결말이 보이지 않게 Stage 1 직전까지만 보여 줌
        (그 뒤의 연표와 결말이 담긴 문구는 루트 해금 장면의 '실제 역사'에서 나옴) */
+    /* 브리핑: 챕터 제목과 네 사람의 첫 대화 */
+    briefing: function (c) {
+      const cs = CASE[c.sc.caseId];
+      const lines = cs.briefing || [];
+      return [h('section', { class: 'scene scene--briefing scene--vn vn' },
+        h('header', { class: 'scene__head' },
+          plain(cs.episode) ? h('p', { class: 'scene__case' }, T(cs.episode)) : null,
+          h('h2', { class: 'scene__title' }, cs.title, plain(cs.when) ? h('small', null, ' — ', T(cs.when)) : null),
+          plain(cs.teaser) ? h('p', { class: 'scene__sub' }, T(cs.teaser)) : null),
+        lines.length ? vnStage(lines, c.step, cs.id) : null),
+        h('div', { class: 'title-card', 'aria-hidden': 'true' },
+          plain(cs.episode) ? h('p', { class: 'title-card__ep' }, T(cs.episode)) : null,
+          h('p', { class: 'title-card__title' }, cs.title),
+          plain(cs.when) ? h('p', { class: 'title-card__ep' }, T(cs.when)) : null)];
+    },
+    /* 투표 한 번 형식의 결과: 0 표·점수 → 1·2 두 인물의 반응 → 3 호감도 → 4 이유 */
+    resultS: function (c) {
+      const sg = STAGE[c.sc.key];
+      const sum = stageSummary(c.sc.key);
+      const t = topChoice(c.sc.key);
+      if (c.step === 1 || c.step === 2) {
+        return h('section', { class: 'scene scene--resultS scene--react scene--vn vn' },
+          sceneHead(c, '우리 반의 선택'),
+          t ? h('p', { class: 'vn__narration' }, (t.tie ? '표가 같아 반 평균에 가까운 쪽 · ' : '가장 많이 고른 선택지 · ') + NUM[t.i] + ' ' + t.ch.tag + ' ' + t.votes + '명') : null,
+          vnStage(reactLinesS(c.sc.key), c.step - 1, c.sc.caseId, c.sc.key));
+      }
+      const avg = sum.voters ? Math.round(sum.total / sum.voters * 100) / 100 : null;
+      return h('section', { class: 'scene scene--result scene--resultS' },
+        sceneHead(c, c.step >= RS_REASONS ? '투표 결과 · 왜 그렇게 골랐나요' : c.step === 3 ? '투표 결과 · 네 사람의 호감도' : '투표 결과'),
+        h('p', { class: 'scene__question' }, T(sg.st.question)),
+        tallyList(sg.st.choices, sum.n1, sum.voters1, c.sc.vkey),
+        avg != null ? h('p', { class: 'result__score' }, '이번 Stage 반 평균 ', h('strong', null, avg + '점'), ' / 2점 (' + sum.voters + '명)',
+          t ? [' · 가장 많이 고른 것: ', h('strong', null, NUM[t.i] + ' ' + t.ch.tag), t.tie ? ' (표가 같아 평균에 가까운 쪽)' : ''] : null) : h('p', { class: 'empty' }, '아직 투표가 없습니다.'),
+        c.step === 3 ? castBar(c.sc.caseId, classAffinity(c.sc.caseId, c.idx), sum.aff) : null,
+        c.step >= RS_REASONS ? reasonWindow(c.sc.vkey, { list: sg.st.choices, page: c.rp }) : null);
+    },
+    /* 히든 팩트: 경고 배너 + 기록 카드 + 대화 */
+    hiddenFact: function (c) {
+      const cs = CASE[c.sc.caseId], hf = cs.hidden || {};
+      const lines = hf.lines || [];
+      return h('section', { class: 'scene scene--hidden scene--vn vn' },
+        h('header', { class: 'scene__head' },
+          h('p', { class: 'scene__case' }, cs.title),
+          h('p', { class: 'hidden-banner hidden-banner--alert' }, '⚠️ SYSTEM ALERT : HIDDEN FACT UNLOCKED'),
+          h('h2', { class: 'scene__title' }, T(hf.title))),
+        hf.log ? h('dl', { class: 'facts hidden-log' }, hf.log.map(function (r, i) {
+          const ln = lines[Math.min(c.step, lines.length - 1)] || {};
+          const at = ln.n != null ? ln.n : c.step;
+          const on = !hf.logAt || (hf.logAt[i] || 0) <= at;              // logAt[i] = 몇 번째 대사부터 그 줄을 보일지
+          return on ? [h('dt', null, T(r[0])), h('dd', null, T(r[1]))] : null;
+        })) : null,
+        lines.length ? vnBox(lines, c.step, cs.id) : null,
+        sourceLine(hf.source));
+    },
+    /* 다음 사례로 넘어가는 말 */
+    outro: function (c) {
+      const cs = CASE[c.sc.caseId], lines = cs.outro || [];
+      const last = c.step >= lines.length - 1;
+      return h('section', { class: 'scene scene--outro scene--vn vn' },
+        h('header', { class: 'scene__head' }, h('p', { class: 'scene__case' }, cs.title)),
+        vnStage(lines, c.step, cs.id),
+        last && plain(cs.outroBanner) ? h('p', { class: 'route-clear outro__banner' }, T(cs.outroBanner)) : null);
+    },
     caseIntro: function (c) {
       const cs = CASE[c.sc.caseId];
       const first = cs.stages[0], fd = who('field', cs.id);
@@ -1213,7 +1393,7 @@
       const sg = STAGE[c.sc.key], second = c.sc.round === 2;
       const sum = stageSummary(c.sc.key);
       return h('section', { class: 'scene scene--vote', 'data-round': c.sc.round },
-        sceneHead(c, second ? '2차 투표 · 추가 자료를 본 뒤의 최종 선택. 휴대폰에서 다시 고르고 이유를 적어 주세요' : '1차 투표 · 휴대폰에서 대사를 고르고 이유를 한 줄 적어 주세요'),
+        sceneHead(c, SINGLE ? '투표 · 휴대폰에서 하나를 고르고 이유를 한 줄 적어 주세요' : second ? '2차 투표 · 추가 자료를 본 뒤의 최종 선택. 휴대폰에서 다시 고르고 이유를 적어 주세요' : '1차 투표 · 휴대폰에서 대사를 고르고 이유를 한 줄 적어 주세요'),
         h('p', { class: 'scene__question' }, T(second ? sg.st.final.question : sg.st.question)),
         basisLine(second ? sg.st.final.basis : sg.st.basis),
         choiceList(choicesOf(c.sc.key, c.sc.round)),
@@ -1299,6 +1479,30 @@
     unlock: function (c) {
       const cs = CASE[c.sc.caseId];
       const sum = caseSummary(cs.id);
+      if (SINGLE) {
+        const U = unlockAt(cs.id), open = c.step >= U && sum ? sum.route : null;
+        const el = h('section', { class: 'scene scene--unlock scene--map vn' },
+          h('header', { class: 'scene__head' },
+            h('p', { class: 'scene__case' }, cs.title),
+            h('h2', { class: 'scene__title' }, open ? 'ENDING ' + open + ' UNLOCKED' : 'ROUTE MAP'),
+            h('p', { class: 'scene__sub' }, open ? ['두 Stage 점수를 더한 반 평균 ', h('strong', { class: 'score-line' }, sum.avg + '점'), ' / ' + sum.full + '점']
+              : !sum ? '투표가 없어 엔딩을 정할 수 없습니다. 다음 엔딩 장면의 "루트 보기"에서 A·B·C를 골라 볼 수 있습니다.' : '여러분은 어느 문을 열었을까요?')));
+        if (open) {
+          el.appendChild(h('ul', { class: 'score-sum score-sum--inline' }, cs.stages.map(function (st, i) {
+            const s = stageSummary(cs.id + '_' + st.id);
+            return h('li', null, 'Stage ' + (i + 1) + ' 평균 ' + (s.voters ? Math.round(s.total / s.voters * 100) / 100 : '-') + '점 (' + s.voters + '명)');
+          })));
+        }
+        el.appendChild(routeMap(cs, open));
+        el.appendChild(h('p', { class: 'score-rule' }, T(CONTENT.howto.rule)));
+        if (open) {
+          const sp = personalSpread(cs.id);
+          if (CONFIG.showPersonalRoute && sp.n) el.appendChild(h('p', { class: 'spread' }, '각자 점수로 보면: 엔딩 A ' + sp.A + '명 · 엔딩 B ' + sp.B + '명 · 엔딩 C ' + sp.C + '명'));
+        } else if (c.step < U && (cs.mapLines || []).length) {
+          el.appendChild(vnBox(cs.mapLines, c.step, cs.id));
+        }
+        return el;
+      }
       const ar = cs.actual.route;
       const el = h('section', { class: 'scene scene--unlock' },
         h('header', { class: 'scene__head' },
@@ -1340,6 +1544,11 @@
       return el;
     },
     cutscene: function (c) {
+      if (SINGLE) return endingScene(c, '엔딩', function (cs, rt) {
+        const r = endingRouteFor(cs.id), last = c.step >= (rt.cutscene || []).length - 1;
+        return [starsLine(cs, rt), vnStage(rt.cutscene || [], c.step, cs.id),
+          last ? h('p', { class: 'actual-chip' + (cs.actual.route === r ? ' is-match' : '') }, '실제 역사에 가장 가까운 엔딩: ', h('strong', null, routeTitle(cs, cs.actual.route))) : null];
+      });
       return endingScene(c, '엔딩 대화', function (cs, rt) {
         return [h('p', { class: 'vn__narration route-banner__intro' }, T(rt.intro)), vnStage(rt.cutscene, c.step, cs.id)];
       });
@@ -1375,12 +1584,12 @@
     },
     /* 0단계: 사례별 우리 반 루트와 실제 역사 루트 → 1단계: 실제 역사를 세 기준(3대 프레임)으로 나란히 */
     compare: function (c) {
-      const routeName = function (r) { return CONTENT.routes[r].name + ' 〈' + CONTENT.routes[r].title + '〉'; };
+      const routeName = function (r, cs) { return routeTitle(cs, r); };
       const el = h('section', { class: 'scene scene--compare' },
         h('header', { class: 'scene__head' },
           h('h2', { class: 'scene__title' }, '두 사례 비교'),
           h('p', { class: 'scene__sub' }, c.step === 0 ? '우리 반이 연 엔딩과 실제 역사'
-            : '실제 역사(' + CONTENT.cases.map(function (cs) { return cs.short + ' 루트 ' + cs.actual.route + (cs.actual.near ? '에 근접' : ''); }).join(' · ') + ')를 세 기준으로 나란히 놓으면')));
+            : '실제 역사(' + CONTENT.cases.map(function (cs) { return cs.short + ' ' + (SINGLE ? '엔딩 ' : '루트 ') + cs.actual.route + (cs.actual.near ? '에 근접' : ''); }).join(' · ') + ')를 세 기준으로 나란히 놓으면')));
       if (c.step === 0) {
         el.appendChild(h('ul', { class: 'compare' }, CONTENT.cases.map(function (cs) {
           const sum = caseSummary(cs.id);
@@ -1388,10 +1597,10 @@
           return h('li', { class: 'compare__case', 'data-case': cs.id },
             h('h3', null, cs.title),
             h('p', null, '우리 반: ', sum
-              ? h('strong', null, routeName(sum.route))
+              ? h('strong', null, routeName(sum.route, cs))
               : h('span', { class: 'empty' }, '투표 없음'),
-              sum ? ' · ' + cs.outcomes[sum.route][0] + ' (' + sum.total + '점 / ' + sum.max + '점, ' + sum.pct + '%)' : ''),
-            h('p', null, '실제 역사: ', h('strong', null, routeName(ar) + (cs.actual.near ? '에 근접' : '')), ' · ' + cs.outcomes[ar][0]));
+              sum ? (cs.outcomes ? ' · ' + cs.outcomes[sum.route][0] : '') + ' (' + sum.total + '점 / ' + sum.max + '점, ' + sum.pct + '%)' : ''),
+            h('p', null, '실제 역사: ', h('strong', null, routeName(ar, cs) + (cs.actual.near ? '에 가장 가까움' : '')), cs.outcomes ? ' · ' + cs.outcomes[ar][0] : ''));
         })));
         return el;
       }
@@ -1407,6 +1616,7 @@
       el.appendChild(h('h3', null, '실제 역사에서 네 사람의 호감도'));
       el.appendChild(h('ul', { class: 'bullets compare__affinity' }, CONTENT.cases.map(function (cs) {
         const rt = cs.routes[cs.actual.route];
+        if (!rt.affinity) return h('li', { 'data-case': cs.id }, h('strong', null, cs.short), ' — ', starsLine(cs, rt));
         return h('li', { 'data-case': cs.id }, h('strong', null, cs.short), ' — ',
           rt.affinity.map(function (a, k) {
             const w = who(a.who, cs.id);
@@ -1443,7 +1653,7 @@
     }
     el.appendChild(h('header', { class: 'scene__head' },
       h('p', { class: 'scene__case' }, cs.title),
-      h('h2', { class: 'scene__title' }, CONTENT.routes[r].name + ' 〈' + CONTENT.routes[r].title + '〉'),
+      h('h2', { class: 'scene__title' }, routeTitle(cs, r)),
       h('p', { class: 'scene__sub' }, label,
         c.peek && (!sum || sum.route !== c.peek) ? ' · 다른 루트 미리보기' + (sum ? ' (우리 반은 루트 ' + sum.route + ')' : '') : '')));
     append(el, body(cs, cs.routes[r]));
@@ -1495,7 +1705,12 @@
   function sceneSound(c, kind) {
     const t = c.sc.type;
     if (kind === 'scene') {
-      if (t === 'caseIntro') return SFX.play('title');
+      if (t === 'caseIntro' || t === 'briefing') return SFX.play('title');
+      if (t === 'hiddenFact') return SFX.play('hidden');
+      if (t === 'resultS') {
+        SFX.play('tally');
+        return;
+      }
       if (t === 'vote') return SFX.play('open');
       if (t === 'result1' || t === 'unlock') return SFX.play('tally');
       if (t === 'result2') {
@@ -1506,7 +1721,15 @@
       if (t === 'extra') return SFX.play(STAGE[c.sc.key].st.extra.kind === 'hidden' ? 'hidden' : 'item');
       return SFX.play('page');
     }
-    if (t === 'unlock' && c.step === 1) return SFX.play('fanfare');
+    if (t === 'unlock' && c.step === (SINGLE ? unlockAt(c.sc.caseId) : 1)) return SFX.play('fanfare');
+    if (t === 'resultS') {
+      if (c.step === 3) {                                            // 호감도 하트가 뜰 때
+        const d = stageSummary(c.sc.key).aff, tot = Object.keys(d).reduce(function (a, k) { return a + (d[k] || 0); }, 0);
+        return SFX.play(tot >= 0 ? 'up' : 'down');
+      }
+      if (c.step === 1 || c.step === 2) return;                     // 반응 대사는 글자 소리로
+    }
+    if (t === 'briefing' || t === 'hiddenFact' || t === 'outro') return;
     if (t === 'conclusion' && c.step === c.steps - 1) return SFX.play('end');
     if (t === 'extra') { if (c.step === 1 && STAGE[c.sc.key].st.extra2) SFX.play('item'); return; }   // 자료 2장: 획득 소리, 대화는 글자 소리로
     if (t === 'situation' || t === 'cutscene') return;              // 대사는 글자 소리로
@@ -1546,8 +1769,8 @@
     } else if (c.info.slice(0, 2) === 'c:' && c.sc.type === 'vote') {
       const list = choicesOf(c.sc.key, c.sc.round), i = Number(c.info.slice(2)), ch = list[i];
       if (ch) card = [
-        h('p', { class: 'info__kind' }, (c.sc.round === 2 ? '2차' : '1차') + ' 선택지 ' + NUM[i]),
-        h('p', { class: 'info__line' }, '“', T(ch.line), '”'),
+        h('p', { class: 'info__kind' }, (SINGLE ? '' : c.sc.round === 2 ? '2차 ' : '1차 ') + '선택지 ' + NUM[i]),
+        h('p', { class: 'info__line' }, QL, T(ch.line), QR),
         h('p', { class: 'info__policy' }, h('strong', null, ch.tag), plain(ch.policy) ? [' · ', T(ch.policy)] : null)];
     }
     if (!card) { lastInfo = ''; return null; }
@@ -1572,10 +1795,10 @@
     const items = reasonItems(c.sc.vkey).sort(function (a, b) { return hashStr(a.pid) - hashStr(b.pid); });
     const n = items.length;
     const fresh = lastWall !== c.wall; lastWall = c.wall;
-    const roundLabel = c.sc.round === 2 ? '2차' : '1차';
+    const roundLabel = SINGLE ? '' : c.sc.round === 2 ? '2차 ' : '1차 ';
     return h('div', { class: 'reason-wall' + (fresh ? ' is-fresh' : '') + (CONFIG.reasonAnonymous ? ' reason-wall--anon' : ''), 'data-live': live ? '1' : null },
       h('div', { class: 'reason-wall__head' },
-        h('p', { class: 'reason-wall__title' }, 'Stage ' + (sg.i + 1) + '. ', T(sg.st.title), ' · ' + roundLabel + ' 투표 이유 ', h('small', null, n + '개' + (live ? ' · 투표 중' : ''))),
+        h('p', { class: 'reason-wall__title' }, 'Stage ' + (sg.i + 1) + '. ', T(sg.st.title), ' · ' + roundLabel + '투표 이유 ', h('small', null, n + '개' + (live ? ' · 투표 중' : ''))),
         list ? h('ul', { class: 'reason-wall__legend' }, list.map(function (ch, i) {
           return h('li', { 'data-choice': i }, h('span', { class: 'reason-wall__swatch' }), NUM[i] + ' ' + ch.tag);
         })) : null,
@@ -1675,7 +1898,8 @@
     const mine = S.myVotes[round === 2 ? key + R2 : key];
     if (!validPick(mine, list.length)) return null;
     return h('div', { class: 'my-choice', 'data-round': round },
-      h('p', { class: 'my-choice__line' }, '내 ' + round + '차 선택: ', h('span', { class: 'choice__num' }, NUM[mine.c]), ' “', T(list[mine.c].line), '”'),
+      h('p', { class: 'my-choice__line' }, SINGLE ? '내 선택: ' : '내 ' + round + '차 선택: ',
+        SINGLE ? h('strong', { class: 'choice__tag' }, list[mine.c].tag + ' ') : null, h('span', { class: 'choice__num' }, NUM[mine.c]), ' ' + QL, T(list[mine.c].line), QR),
       mine.r ? h('p', { class: 'my-choice__reason' }, '이유: ' + mine.r) : null);
   }
   /* 2차 투표 화면 위에 작게 보여 주는 1차 선택 */
@@ -1684,7 +1908,7 @@
     if (!validPick(mine, st.choices.length)) return h('div', { class: 'my-first' }, h('p', { class: 'my-first__label' }, '처음 고른 대사'), h('p', null, '1차 투표는 하지 않았습니다.'));
     return h('div', { class: 'my-first' },
       h('p', { class: 'my-first__label' }, '처음 고른 대사'),
-      h('p', null, h('span', { class: 'choice__num' }, NUM[mine.c]), ' “', T(st.choices[mine.c].line), '”'),
+      h('p', null, h('span', { class: 'choice__num' }, NUM[mine.c]), ' ' + QL, T(st.choices[mine.c].line), QR),
       mine.r ? h('p', { class: 'my-first__reason' }, '내 이유: ', mine.r) : null);
   }
   function affinityList(aff, label, why) {
@@ -1699,15 +1923,16 @@
     const res = S.results[cs.id];
     if (!res || !res.route) return h('p', { class: 'notice' }, '점수를 합산하고 있습니다.');
     return h('p', { class: 'class-route' }, '우리 반: ',
-      h('strong', null, CONTENT.routes[res.route].name + ' 〈' + CONTENT.routes[res.route].title + '〉'),
-      ' (' + res.total + '점 / ' + res.max + '점, ' + res.pct + '%)');
+      h('strong', null, routeTitle(cs, res.route)),
+      res.avg != null ? ' (반 평균 ' + res.avg + '점 / ' + res.full + '점)' : ' (' + res.total + '점 / ' + res.max + '점, ' + res.pct + '%)');
   }
   function myRouteLine(cs) {
     if (!CONFIG.showPersonalRoute) return null;
     const mc = myCase(cs.id);
-    if (!mc.complete) return h('p', { class: 'my-route' }, '내 선택만 보면: 두 Stage 모두 2차 투표까지 해야 나옵니다.');
+    if (!mc.complete) return h('p', { class: 'my-route' }, '내 선택만 보면: 두 Stage 모두 ' + (SINGLE ? '투표해야' : '2차 투표까지 해야') + ' 나옵니다.');
+    if (SINGLE) return h('p', { class: 'my-route' }, '내 선택만 보면: ' + mc.score + '점 / ' + CASE_MAX() + '점 → ', h('strong', null, routeTitle(cs, mc.route)));
     return h('p', { class: 'my-route' }, '내 선택만 보면: ' + mc.score + '점 → ',
-      h('strong', null, CONTENT.routes[mc.route].name + ' 〈' + CONTENT.routes[mc.route].title + '〉'));
+      h('strong', null, routeTitle(cs, mc.route)));
   }
   const WATCH = '앞의 화면을 봐 주세요.';
 
@@ -1725,7 +1950,7 @@
       const list = choicesOf(key, round);
       const mine = validPick(S.myVotes[vk], list.length) ? S.myVotes[vk] : null;
       const wrap = h('section', { class: 'pscene pscene--vote', 'data-round': round }, pHead(c),
-        h('p', { class: 'pscene__round' }, second ? '2차 투표 · 최종 선택' : '1차 투표'),
+        h('p', { class: 'pscene__round' }, SINGLE ? '투표' : second ? '2차 투표 · 최종 선택' : '1차 투표'),
         h('p', { class: 'pscene__question' }, T(second ? sg.st.final.question : sg.st.question)),
         basisLine(second ? sg.st.final.basis : sg.st.basis, 'basis--phone'),
         recapBox(key, round));
@@ -1746,7 +1971,7 @@
       const form = h('form', { class: 'ballot', novalidate: true });
       const send = function () {
         if (sn.sending) return;
-        if (d.c == null) { sn.error = '대사를 하나 골라 주세요.'; requestRender(); return; }
+        if (d.c == null) { sn.error = SINGLE ? '하나를 골라 주세요.' : '대사를 하나 골라 주세요.'; requestRender(); return; }
         if (!reasonOk(d.r)) {
           sn.error = '고른 이유를 한 줄 적어 주세요.' + ((CONFIG.reasonMin || 1) > 1 ? ' (' + CONFIG.reasonMin + '자 이상)' : '');
           S.ui.focusReason = true; requestRender(); return;
@@ -1764,7 +1989,7 @@
         });
       };
       onEnter(form, send);
-      form.appendChild(h('p', { class: 'ballot__prompt' }, second ? '추가 자료를 보고 생각이 달라졌나요? 최종 대사를 골라 주세요.' : '어떤 대사로 답할까요?'));
+      form.appendChild(h('p', { class: 'ballot__prompt' }, SINGLE ? '어떻게 할까요?' : second ? '추가 자료를 보고 생각이 달라졌나요? 최종 대사를 골라 주세요.' : '어떤 대사로 답할까요?'));
       list.forEach(function (ch, i) {
         const input = h('input', { type: 'radio', name: 'choice', value: String(i), id: 'choice-' + i, checked: d.c === i,
           onchange: function () {
@@ -1774,8 +1999,9 @@
         form.appendChild(h('label', { class: 'ballot__choice' + (d.c === i ? ' is-selected' : ''), for: 'choice-' + i },
           input,
           h('span', { class: 'choice__num' }, NUM[i]),
-          inert(function () { return h('span', { class: 'choice__line' }, '“', T(ch.line), '”'); }),
-          CONFIG.showPolicyOnVote ? inert(function () { return h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null); }) : null));
+          SINGLE ? h('strong', { class: 'choice__tag' }, ch.tag) : null,
+          inert(function () { return h('span', { class: 'choice__line' }, QL, T(ch.line), QR); }),
+          CONFIG.showPolicyOnVote && !SINGLE ? inert(function () { return h('span', { class: 'choice__policy' }, ch.tag, plain(ch.policy) ? [' · ', T(ch.policy)] : null); }) : null));
       });
       const reason = h('input', { type: 'text', id: 'reason', class: 'ballot__reason', maxlength: String(CONFIG.reasonMax), value: d.r, autocomplete: 'off',
         oninput: function () { d.r = reason.value; d.touched = true; } });
@@ -1826,6 +2052,25 @@
       wrap.appendChild(h('p', { class: 'pscene__hint' }, WATCH));
       return wrap;
     },
+    /* 투표 한 번 형식의 결과: 내 선택, 이번 Stage 내 점수와 호감도, 반 결과 */
+    afterVoteS: function (c) {
+      const key = c.sc.key, sg = STAGE[key], res = S.results[key];
+      const sc = stageScore(key, S.myVotes[key]);
+      const wrap = h('section', { class: 'pscene pscene--result' }, pHead(c));
+      if (sc == null) wrap.appendChild(h('p', { class: 'notice' }, '이번 Stage에 투표하지 않았습니다.'));
+      else {
+        append(wrap, myChoice(key, 1));
+        wrap.appendChild(h('p', { class: 'my-score' }, '이번 Stage 내 점수: ', h('strong', null, sc + '점')));
+        wrap.appendChild(affinityList(affinityOf(key, sc), '내 선택에 대한 반응'));
+      }
+      if (res && res.voters1 != null) {
+        wrap.appendChild(h('p', { class: 'class-result' }, '우리 반: ' +
+          sg.st.choices.map(function (ch, i) { return NUM[i] + ' ' + (res['n' + i] || 0) + '명'; }).join(' · ') +
+          (res.voters ? ' · 반 평균 ' + Math.round(res.total / res.voters * 100) / 100 + '점' : '')));
+      }
+      wrap.appendChild(h('p', { class: 'pscene__hint' }, WATCH));
+      return wrap;
+    },
     ending: function (c) {
       const cs = CASE[c.sc.caseId];
       const mc = myCase(cs.id);
@@ -1848,6 +2093,7 @@
               const c1 = validPick(v1, st.choices.length) ? st.choices[v1.c] : null;
               const c2 = validPick(v2, st.final.choices.length) ? st.final.choices[v2.c] : null;
               const sc = stageScore(key, v1, v2);
+              if (SINGLE) return h('p', { class: 'summary__stage' }, 'Stage ' + (i + 1) + ': ', c1 ? NUM[v1.c] + ' ' + c1.tag + ' (' + sc + '점)' : '투표 안 함');
               return h('p', { class: 'summary__stage' }, 'Stage ' + (i + 1) + ': ', !c1 && !c2 ? '투표 안 함'
                 : '1차 ' + (c1 ? NUM[v1.c] + ' ' + c1.tag : '안 함') + ' → 2차 ' + (c2 ? NUM[v2.c] + ' ' + c2.tag : '안 함') + (sc == null ? '' : ' (' + sc + '점)'));
             }),
@@ -1859,7 +2105,7 @@
   };
   PLAY.result1 = PLAY.afterVote1; PLAY.extra = PLAY.afterVote1;
   PLAY.result2 = PLAY.afterVote2; PLAY.actual = PLAY.afterVote2;
-  PLAY.unlock = PLAY.ending;
+  PLAY.unlock = PLAY.ending; PLAY.resultS = PLAY.afterVoteS; PLAY.outro = PLAY.ending;
   Object.keys(ENDING_TYPES).forEach(function (t) { PLAY[t] = PLAY.ending; });
   PLAY.compare = PLAY.summary; PLAY.conclusion = PLAY.summary;
 
@@ -1978,7 +2224,7 @@
   function stageFlow(c) {
     if (!c.sc.key) return null;
     const sg = STAGE[c.sc.key], cs = CASE[c.sc.caseId];
-    const ids = ['situation', 'vote1', 'result1', 'extra', 'vote2', 'result2', 'actual'];
+    const ids = SINGLE ? ['situation', 'vote', 'result'] : ['situation', 'vote1', 'result1', 'extra', 'vote2', 'result2', 'actual'];
     const now = ids.indexOf(c.sc.id.slice(c.sc.key.length + 1));
     return h('span', { class: 'flow' },
       h('span', { class: 'flow__where' }, cs.short + ' · Stage ' + (sg.i + 1)),
@@ -2003,7 +2249,7 @@
     const hearts = VIEW !== 'play' && c.sc.caseId ? classAffinity(c.sc.caseId, c.idx) : null;
     chrome.hearts.replaceChildren.apply(chrome.hearts, hearts ? CONTENT.characters.map(function (ch) {
       const w = who(ch.id, c.sc.caseId), v = hearts[ch.id] || 0;
-      return h('span', { class: 'heart ' + signClass(v), 'data-char': ch.id, title: (w.tag || w.name) + ' 호감도' }, w.emoji, h('b', null, h('span', { class: 'heart__sym' }, v < 0 ? '💔' : '❤'), fmtSigned(v)));
+      return h('span', { class: 'heart ' + signClass(v), 'data-char': ch.id, title: (SINGLE ? w.name : w.tag || w.name) + ' 호감도' }, w.emoji, h('b', null, h('span', { class: 'heart__sym' }, v < 0 ? '💔' : '❤'), fmtSigned(v)));
     }) : []);
     if (chrome.sound) chrome.sound.hidden = !(CONFIG.sound !== false && c.snd && !SFX.ready());
     document.body.setAttribute('data-case', VIEW === 'play' ? '' : (c.sc.caseId || ''));
@@ -2067,12 +2313,14 @@
     let n = null;
     if (sg) {
       if (t === 'situation') n = c.step >= 1 ? (sn.dialogue || sn.situation) : sn.situation;
-      else if (t === 'vote') n = c.sc.round === 2 ? sn.vote2 : sn.vote1;
+      else if (t === 'vote') n = c.sc.round === 2 ? sn.vote2 : sn.vote1 || sn.vote;
+      else if (t === 'resultS') n = sn.result || (CONTENT.notes && CONTENT.notes['resultS' + c.step]);
       else if (t === 'result2' && c.step >= 1 && c.step < R2_REASONS) n = CONTENT.notes && CONTENT.notes.react;
       else if (t === 'extra' && c.step >= (sg.st.extra2 ? 2 : 1)) n = CONTENT.notes && CONTENT.notes.extraTalk;
       else n = sn[t];
     } else if (cs && t === 'caseIntro') n = cs.notes && cs.notes.intro;
     else if (cs && t === 'unlock') n = cs.notes && cs.notes.unlock;
+    else if (cs && (t === 'briefing' || t === 'hiddenFact' || t === 'outro' || t === 'cutscene')) n = cs.notes && cs.notes[t];
     if (!plain(n) && CONTENT.notes) n = CONTENT.notes[t];
     return plain(n) ? n : null;
   }
@@ -2106,7 +2354,7 @@
       ctl.pageBtn.textContent = '이유 다음 장 (' + (Math.min(c.rp, pages - 1) + 1) + ' / ' + pages + ')';
       ctl.unhideBtn.hidden = !hiddenCount;
       ctl.unhideBtn.textContent = '숨긴 이유 ' + hiddenCount + '개 다시 보이기';
-      ctl.clearBtn.textContent = '이 ' + c.sc.round + '차 투표 지우기';
+      ctl.clearBtn.textContent = SINGLE ? '이 투표 지우기' : '이 ' + c.sc.round + '차 투표 지우기';
     }
     ctl.resetBtn.hidden = S.ui.resetArmed;
     ctl.resetYes.hidden = !S.ui.resetArmed;
