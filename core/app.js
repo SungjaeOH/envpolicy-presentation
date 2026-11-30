@@ -18,7 +18,7 @@
   const SCORE_WHY = ['배제', '추가 자료를 보고 수용', '처음부터 수용'];   // 0점·1점·2점이 되는 경우 (Stage에 scoreWhy 가 있으면 그것을 씀)
   function scoreWhy(key) { const st = key && STAGE[key] ? STAGE[key].st : null; return (st && st.scoreWhy) || SCORE_WHY; }
   const NUM = ['①', '②', '③', '④'];
-  /* 진행 형식. content.js 의 format: 'single' 이면 Stage마다 투표 한 번(소희님 대본 구조), 없으면 1차 → 추가 자료 → 2차 */
+  /* 진행 형식. content.js 의 format: 'single' 이면 Stage마다 투표 한 번(팀 문서 7-2 구조), 없으면 1차 → 추가 자료 → 2차 */
   const SINGLE = CONTENT.format === 'single';
   const QL = SINGLE ? '' : '“', QR = SINGLE ? '' : '”';      // 선택지 글을 따옴표로 감쌀지 (대사형 선택지일 때만)
   let VIEW = 'play';
