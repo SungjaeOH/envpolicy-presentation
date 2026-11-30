@@ -12,7 +12,7 @@
         "votes": {
           "$stage": {
             "$pid": {
-              ".validate": "root.child('sessions').child($sid).child('state').child('open').val() === $stage && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 2 && (!newData.child('r').exists() || (newData.child('r').isString() && newData.child('r').val().length <= 100))"
+              ".validate": "root.child('sessions').child($sid).child('state').child('open').val() === $stage && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 3 && (!newData.child('r').exists() || (newData.child('r').isString() && newData.child('r').val().length <= 100))"
             }
           }
         }

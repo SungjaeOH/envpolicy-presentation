@@ -296,6 +296,7 @@ body.view-play button.primary, body.view-play button.secondary { width: 100%; pa
   .timeline--after .timeline__row { display: grid; grid-template-columns: 3em 1fr; gap: 0 .8em; break-inside: avoid; margin-bottom: .3em; }
   .tally { grid-template-columns: repeat(3, 1fr); align-items: start; }   /* 결과는 선택지를 나란히 (1차 셋, 2차 둘) */
   .tally[data-count="2"] { grid-template-columns: repeat(2, 1fr); }
+  .tally[data-count="4"] { grid-template-columns: repeat(4, 1fr); }
 }
 @media (max-width: 700px) {
   .cast, .cast-intro { grid-template-columns: repeat(2, 1fr); }
@@ -452,6 +453,7 @@ body.view-host .wall-note { cursor: zoom-in; }
 .wall-note[data-choice="0"], .reason-wall__legend [data-choice="0"] .reason-wall__swatch { background: #dfe8fb; }
 .wall-note[data-choice="1"], .reason-wall__legend [data-choice="1"] .reason-wall__swatch { background: #fff1b8; }
 .wall-note[data-choice="2"], .reason-wall__legend [data-choice="2"] .reason-wall__swatch { background: #dcf1d7; }
+.wall-note[data-choice="3"], .reason-wall__legend [data-choice="3"] .reason-wall__swatch { background: #f6dde8; }
 
 /* ---------- 이유 확대 ---------- */
 .feed__item { cursor: default; }
@@ -680,7 +682,10 @@ body.view-host .scene--vote .choice.is-clickable:hover { border-color: #ff8fb1; 
   .scene--vote .choice { padding: .4em .9em; }
   .scene--vote .choices { gap: .45em; }
   .scene--vote .scene__question { margin-bottom: .3em; }
+  .scene--vote .choices[data-count="4"] { gap: .3em; }                 /* 선택지 4개일 때 한 화면에 들어가게 */
+  .scene--vote .choices[data-count="4"] .choice { padding: .3em .9em; line-height: 1.4; }
 }
+.stage[data-enter="scene"] .scene--vote .choice:nth-child(4) { animation-delay: .36s; }
 
 /* ============================================================
    7-2 구조: 타이틀 로고, 로어북, 캐릭터 도감, 튜토리얼 게이지, 3대 분석 프레임, 에필로그, 크레딧
@@ -790,3 +795,26 @@ body.view-host .dex__chip, body.view-host .dex--all .dex__card { cursor: pointer
 .stagecard__sub { margin: 0; font-size: 1.15em; font-weight: 700; }
 .stagecard__bg { margin: .4em 0 1em; color: var(--muted); font-style: italic; }
 .scene--stagecard .cast { text-align: left; }
+
+/* ============================================================
+   대본 점검 화면 (?view=check)
+   ============================================================ */
+body.view-check { background: #fff; }
+.check { max-width: 72em; margin: 0 auto; padding: 1.2em 1em 4em; }
+.check__lead { color: var(--muted); }
+.check__settings { padding-left: 1.2em; }
+.check__warns { padding-left: 1.2em; }
+.check__warns li { margin-bottom: .3em; }
+.check__warns li[data-lv="error"] strong { color: #b00020; }
+.check__warns li[data-lv="warn"] strong { color: #9a5b00; }
+.check__case { margin-top: 2em; padding-top: 1em; border-top: 2px solid var(--line); }
+.check__sim { background: var(--soft); padding: .5em .8em; border-radius: var(--radius); }
+.check__table { width: 100%; border-collapse: collapse; font-size: .95em; }
+.check__table th, .check__table td { border: 1px solid var(--line); padding: .35em .5em; vertical-align: top; text-align: left; }
+.check__table th { background: var(--soft); white-space: nowrap; }
+.check__aff { text-align: center !important; white-space: nowrap; font-weight: 700; }
+.check__aff.is-up { color: var(--up); }
+.check__aff.is-down { color: #1f4fd8; }
+.check__aff.is-flat { color: var(--muted); font-weight: normal; }
+.check__table tr.is-free { background: #fff7e0; }
+.check__free { color: #9a5b00; font-weight: 700; }

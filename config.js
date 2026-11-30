@@ -37,6 +37,14 @@ const CONFIG = {
   showPersonalRoute: true,
   personalCut: { A: 1, B: 3 },
 
+  /* 선택지 보이는 방식 (중간 선택지 쏠림을 줄이는 장치. 대본은 그대로 두고 켜고 끌 수 있음)
+     shuffleChoices  : true 면 Stage마다 선택지 순서를 섞어서 보임. 모두에게 같은 순서이고 매번 같음.
+                       Stage에 order: [...] 를 적었으면 그 순서가 먼저
+     showChoiceScore : false 면 학생에게 선택지별 점수를 안 보여 줌 (결과 막대의 "1점", 휴대폰의 "내 점수").
+                       반 평균과 엔딩 게이지는 그대로 나옴. 튜토리얼의 "선택지마다 0·1·2점" 문구는 content.js 에서 따로 고칠 것 */
+  shuffleChoices: false,
+  showChoiceScore: true,
+
   showPolicyOnVote: true,  /* 투표할 때 대사 아래에 원래 선택지 문구(배제·검증·수용 등)를 같이 보여 줌. 대사만 보이려면 false */
   typeSpeed: 35,            /* 대사가 한 글자 나오는 데 걸리는 시간(ms). 0 이면 타자 효과 없이 한 번에 */
   reasonMax: 100,          /* 한 줄 이유 최대 글자 수 (늘리려면 core/firebase-rules.json 의 100 도 같이 바꿔야 함) */
