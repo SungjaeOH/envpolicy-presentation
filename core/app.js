@@ -82,7 +82,6 @@
     addScene({ id: c.id + '-hidden', type: 'hiddenFact', caseId: c.id, label: c.short + ' · 히든 팩트' });
     addScene({ id: c.id + '-unlock', type: 'unlock', caseId: c.id, label: c.short + ' · 루트 맵' });
     addScene({ id: c.id + '-cutscene', type: 'cutscene', caseId: c.id, label: c.short + ' · 엔딩' });
-    addScene({ id: c.id + '-frame', type: 'frameS', caseId: c.id, label: c.short + ' · 3대 분석 프레임 · 실제 역사' });
     if (c.outro && c.outro.length) addScene({ id: c.id + '-outro', type: 'outro', caseId: c.id, label: c.short + ' · 다음으로' });
   });
   else CONTENT.cases.forEach(function (c) {
@@ -1673,8 +1672,7 @@
     cutscene: function (c) {
       if (SINGLE) return endingScene(c, '엔딩', function (cs, rt) {
         const r = endingRouteFor(cs.id), last = c.step >= (rt.cutscene || []).length - 1;
-        return [starsLine(cs, rt), vnStage(rt.cutscene || [], c.step, cs.id),
-          last ? h('p', { class: 'actual-chip' + (cs.actual.route === r ? ' is-match' : '') }, '실제 역사에 가장 가까운 엔딩: ', h('strong', null, routeTitle(cs, cs.actual.route))) : null];
+        return [starsLine(cs, rt), vnStage(rt.cutscene || [], c.step, cs.id)];
       });
       return endingScene(c, '엔딩 대화', function (cs, rt) {
         return [h('p', { class: 'vn__narration route-banner__intro' }, T(rt.intro)), vnStage(rt.cutscene, c.step, cs.id)];
